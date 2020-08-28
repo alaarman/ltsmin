@@ -1017,6 +1017,7 @@ static void state_to_cube(vdom_t dom, int k, const int* proj, const int* state, 
 // e has length dom->vectorsize and each 4-byte integer contains xstatebits bits
 void set_add(vset_t set, const int* e) {
 	// This function is the first function that is called when exploration starts
+	Printf(info, "[set add] set %u\n", set->id);
 	if (!exploration_started) {
 		sdd_initialise_given_rels();
 	}
@@ -1045,7 +1046,7 @@ void set_add(vset_t set, const int* e) {
 }
 
 static int set_member(vset_t set, const int* e) {
-//	printf("[Sdd set member] set %u.\n", set->id);
+	Printf(info, "[Sdd set member] set %u.\n", set->id);
 	SddNode* elem = sdd_manager_true(sisyphus);
 	vset_ll_t set_ll = get_vset(set->id);
 	if (set_ll->k == -1) {
@@ -1087,23 +1088,24 @@ static int set_is_empty(vset_t set) {
 		Warning(info, "Peak %u\n", peak_footprint);
 		return 1;
 	}
-	Printf(info, "[set_is_empty] not empty yet.\n");
+	Printf(info, "[set_is_empty] %u not empty yet.\n", set->id);
 	return 0;
 }
 
 static int set_equal(vset_t set1, vset_t set2) {
-//	printf("[Sdd set equal] set %u == set %u?\n", set1->id, set2->id);
+	printf("[Sdd set equal] set %u == set %u?\n", set1->id, set2->id);
 	return set1->sdd == set2->sdd;
 }
 
 static void set_clear(vset_t set) {
-//	printf("[Sdd set clear] set %u := (empty)\n", set->id);
+	Printf(info, "[Sdd set clear] set %u := (empty)\n", set->id);
 	sdd_deref(set->sdd, sisyphus);
 	set->sdd = sdd_manager_false(sisyphus);
 	//printf("  [Sdd set clear] Cleared set.\n");
 }
 
 static void set_copy(vset_t dst, vset_t src) {
+	Printf(info, "[set copy] %u := %u\n", dst->id, src->id);
 	//printf("[Sdd set copy] set %u := set %u (mc = %llu)", dst->id, src->id, set_count_exact(src));
 	//small_enum(src); printf("\n");
 	sdd_set_and_ref(dst, src->sdd);
@@ -1115,7 +1117,7 @@ static void set_copy(vset_t dst, vset_t src) {
 
 static void set_enum(vset_t set, vset_element_cb cb, void* context) {
 	SddModelCount mc = set_count_exact(set);
-	Printf(info, "  [Sdd enum v3] set %u (%llu models) %i variables\n", set->id, mc, set->k);
+	Printf(info, "[Sdd enum v3] set %u (%llu models) %i variables\n", set->id, mc, set->k);
 	if (sdd_node_is_false(set->sdd)) {
 		Printf(info, "    (empty)\n");
 	}
@@ -1139,7 +1141,9 @@ static void set_enum(vset_t set, vset_element_cb cb, void* context) {
 					vec[i] |= d;
 				}
 			}
+			Printf(info, "[set enum %u]  Callback...\n", set->id);
 			cb(context, vec);
+			Printf(info, "[set enum %u], back from callback.\n", set->id);
 			for (int i=0; i<set->k; i++) {
 				Printf(info, "%X ", vec[i]);
 			} Printf(info, "\n");
@@ -1163,6 +1167,7 @@ static void set_enum(vset_t set, vset_element_cb cb, void* context) {
 			getchar();
 		}
 	}
+	Printf(info, "[set enum] Done.\n");
 //	dummy = cb;
 //	dummy = context;
 }
@@ -1214,6 +1219,7 @@ static void rel_count(vrel_t set, long* nodes, double* elements) {
 
 static void set_union(vset_t dst, vset_t src) {
 	static unsigned int ncalls = 0; ncalls++;
+	Printf(info, "[set union] dst = %u  src = %u\n", dst->id, src->id);
 //	printf("[Sdd set union %u]: %u := %u + %u  (mc = %llu vs %llu) (k=%i vs %i)\n", ncalls, dst->id, dst->id, src->id,
 //			set_count_exact(src), set_count_exact(dst), src->k, dst->k);
 //	SddNode* dstSdd = dst->sdd;
@@ -1275,7 +1281,8 @@ static void set_union(vset_t dst, vset_t src) {
 }
 
 static void set_minus(vset_t dst, vset_t src) {
-//	printf("[Sdd set minus] set %u := %u \\ %u   (mc %u = %llu,  mc %u = %llu)\n", dst->id, dst->id, src->id, dst->id, set_count_exact(dst), src->id, set_count_exact(src));
+	Printf(info, "[set minus] dst = %u  src = %u\n", dst->id, src->id);
+	//	printf("[Sdd set minus] set %u := %u \\ %u   (mc %u = %llu,  mc %u = %llu)\n", dst->id, dst->id, src->id, dst->id, set_count_exact(dst), src->id, set_count_exact(src));
 	if (dst->sdd != src->sdd) {
 		clock_t before = clock();
 		SddNode* diff = sdd_conjoin(dst->sdd, sdd_negate(src->sdd, sisyphus), sisyphus);
@@ -1292,7 +1299,7 @@ static void set_minus(vset_t dst, vset_t src) {
 }
 
 static void set_intersect(vset_t dst, vset_t src) {
-	printf("[set intersect] set %u := %u /\\ %u.\n", dst->id, dst->id, src->id);
+	Printf(info, "[set intersect] set %u := %u /\\ %u.\n", dst->id, dst->id, src->id);
 	if (dst->sdd != src->sdd) {
 		clock_t before = clock();
 		SddNode* conjoined = sdd_conjoin(dst->sdd, src->sdd, sisyphus);
@@ -1313,7 +1320,7 @@ static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 /*
 */
 	if (sdd_node_is_false(rel->sdd)) {
-		printf("  [Sdd set next]  Rel has no models, so exiting.\n");
+		Printf(info, "  [Sdd set next]  Rel has no models, so exiting.\n");
 		sdd_deref(dst->sdd, sisyphus);
 		dst->sdd = sdd_manager_false(sisyphus);
 		return;
@@ -1514,6 +1521,7 @@ static void set_prev(vset_t dst, vset_t src, vrel_t rel, vset_t univ) {
 
 static void set_project(vset_t dst, vset_t src) {
 //	static unsigned int ncalls = 0; ncalls++;
+	Printf(info, "[set project] %u := %u\n",dst->id, src->id);
 //	printf("[Sdd project %u] set %u := set %u (mc = %llu) ", ncalls, dst->id, src->id, set_count_exact(src));
 	//small_enum(src); printf("\n");
 	// $$> Static allocation update
@@ -1597,7 +1605,7 @@ static void set_zip(vset_t dst, vset_t src) {
 }
 
 static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* cpy) {
-//	printf("[Sdd rel add copy] Relation %u add ", rel->id);
+	Printf(info, "[Sdd rel add copy] Relation %u add\n", rel->id);
 	nscb_time += (double)(clock() - clock_before_nscb);
 	vrel_ll_t rel_ll = get_vrel(rel->id);
 /*
@@ -1999,17 +2007,19 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 		printf("Unfortunately feature vtree-increment=9 is not supported yet.\n");
 		break;
 	}
+	SddModelCount mcRel = sdd_model_count(rel->sdd, sisyphus); // TODO remove upon release
+	Printf(info, "[rel add cpy] Done. Now rel contains %llu transitions.\n", mcRel);
 	rel_increment_time += (double)(clock() - before);
 }
 
 static void rel_add_act(vrel_t rel, const int* src, const int* dst, const int* cpy, const int act) {
-//	printf("[Sdd rel add action]\n");
+	Printf(info, "[Sdd rel add action] rel: %u  act=%i\n", rel->id, act);
 	rel_add_cpy(rel, src, dst, cpy);
 	dummy_int = act;
 }
 
 static void rel_add(vrel_t rel, const int* src, const int* dst) {
-	printf("[Sdd rel add]\n");
+	Printf(info, "[Sdd rel add] rel: %u\n", rel->id);
 	rel_add_cpy(rel, src, dst, 0);
 }
 
@@ -2283,18 +2293,18 @@ static void rel_update(vrel_t dst, vset_t src, vrel_update_cb cb, void* context)
 //	printf("[Sdd rel update %u] src = set %u, k=%i rel=%u\n", ncalls, src->id, src->k, dst->id);	fflush(stdout);
 //	vrel_exposition(dst);
 	if (sdd_node_is_false(src->sdd)) {
-		printf("  [Sdd rel update] Source has no models. Abort.\n");
+		Printf(info, "  [Sdd rel update] Source has no models. Abort.\n");
 		return;
 	}
 	if (dst != 0 && dst->sdd == 0) {
-		printf("[rel update] ERROR    dst->sdd == 0! :-( &dst == %p\n", dst->sdd);
+		Printf(info, "[rel update] ERROR    dst->sdd == 0! :-( &dst == %p\n", dst->sdd);
 		dst->sdd = sdd_manager_false(sisyphus); // This is a dirty quick fix. Why is sdd == 0? Fix that
 	}
 	else if (dst == 0) {
-		printf("[rel update] ERROR    dst == 0! :-(\n");
+		Printf(info, "[rel update] ERROR    dst == 0! :-(\n");
 	}
-	printf("  [rel update] set %u = ", src->id); small_enum(src);
-	printf("\n");
+	Printf(info, "  [rel update] set %u = ", src->id); small_enum(src);
+	Printf(info, "\n");
 	vrel_ll_t rel_ll = get_vrel(dst->id);
 	SddNode* root = src->sdd;
 	// $$> Static allocation update
@@ -2394,7 +2404,7 @@ static void rel_update(vrel_t dst, vset_t src, vrel_update_cb cb, void* context)
 		//sdd_mit_free(it); // TODO uncomment this to free the data structure
 	}
 	else if (sdd_node_is_false(root)) {
-//		printf("  [rel update] Relation is False.\n");
+		printf("  [rel update] Relation is False.\n");
 		return;
 	}
 	else if (sdd_node_is_true(root)) {
@@ -2436,7 +2446,7 @@ static int separates_rw() {
 }
 
 static void dom_set_function_pointers(vdom_t dom) {
-	printf("[Sdd]  Setting function pointers.\n");
+	Printf(info, "[Sdd]  Setting function pointers.\n");
 	//   Sets
 	dom->shared.set_create = set_create;
 	dom->shared.set_destroy = set_destroy;
