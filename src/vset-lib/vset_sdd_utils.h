@@ -5,7 +5,7 @@
  * vset_sdd_utils.h
  *
  *  Created on: Oct 25, 2019
- *      Author: lieuwe
+ *      Author: Lieuwe Vinkhuijzen <l.t.vinkhuijzen@liacs.leidenuniv.nl>
  */
 
 

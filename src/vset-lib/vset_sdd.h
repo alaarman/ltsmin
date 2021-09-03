@@ -34,9 +34,6 @@ struct vector_domain
     int totalbits;              // number of bits for each full state
     int* state_variables;       // array of variable indices, representing the set of variables of the set
     int* prime_variables;       // array of variable indices, representing the set of primed variables
-    //SDD* state_variables;        // set of all state variables
-    //SDD* prime_variables;        // set of all prime state variables
-    //SDD* action_variables;       // set of action label variables
 };
 
 struct vector_set {
@@ -86,7 +83,6 @@ extern int xstatebits;  // bits per integer
 
 extern SddManager* sisyphus;
 
-// TODO upgrade to long long unsigned int value, if things get out of hand, or to a list
 void sdd_set_vtree_value_rec(const Vtree* tree, const unsigned int value, int* e, const unsigned int varsDone);
 
 // Takes a tree node with <= 32 variables, and a 32-bit integer v
@@ -105,13 +101,8 @@ void sdd_mit_free(struct sdd_mit_master);
 
 /* Increments to the next model, if possible.
  * Otherwise, sets   it->finished = 1
- * TODO
- * + Refactor so that a sdd_model_iterator struct is normalised to a vtree node.
- *     That way, a lot of allocation and deallocation can be prevented
  */
 void sdd_next_model(struct sdd_mit_master*);
-
-//void sdd_next_model(struct sdd_model_iterator* it);
 
 void small_enum(vset_t src);
 

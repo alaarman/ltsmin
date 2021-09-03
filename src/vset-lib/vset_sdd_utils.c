@@ -2,7 +2,7 @@
  * vset_sdd_utils.c
  *
  *  Created on: Oct 25, 2019
- *      Author: lieuwe
+ *      Author: Lieuwe Vinkhuijzen <l.t.vinkhuijzen@liacs.leidenuniv.nl>
  */
 
 #include <stdlib.h>
@@ -191,7 +191,6 @@ void add_vset(vset_t set) {
 	last_vset->set = set;
 	last_vset->id = set->id;
 	last_vset->k = set->k;
-	// TODO see if we can reduce this to last_vset->k
 	last_vset->proj = malloc(sizeof(int)*set->dom->vectorsize);
 	for (int i=0; i<set->k; i++) {
 		last_vset->proj[i] = set->proj[i];

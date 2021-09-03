@@ -2,7 +2,7 @@
  * vtree-utils.h
  *
  *  Created on: Oct 25, 2019
- *      Author: lieuwe
+ *      Author: Lieuwe Vinkhuijzen <l.t.vinkhuijzen@liacs.leidenuniv.nl>
  */
 
 #ifndef SRC_VSET_LIB_VTREE_UTILS_H_

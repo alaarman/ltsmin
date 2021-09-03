@@ -2,16 +2,12 @@
 
 /* SDD API for the LTSmin library
  *
- * Author: Lieuwe Vinkhuijzen
+ * Author: Lieuwe Vinkhuijzen <l.t.vinkhuijzen@liacs.leidenuniv.nl>
  *
  * Keep in mind that this library numbers its variables from 0...n-1,
  *   whereas SDDs number their variables 1...n
- *   This conversion is "hidden" from the calling LTSmin library,
- *   but this will cause a number of headaches
+ *   This conversion is "hidden" from the calling LTSmin library
  *
- Thm. The non-leaf vtree nodes have a unique `middle' literal, namely
-	  the rightmost literal in its left child,
-	  i.e., the literal on which this node bissects the variable order
  */
 
 #include <alloca.h>
@@ -643,7 +639,6 @@ void sdd_initialise_given_rels() {
 static SddModelCount set_count_exact(vset_t set) {
 	SddNode* sur = set->sdd;
 	// Set all prime variables to True
-	// TODO use the sdd_primes_one function to achieve some speedup
 	for (SddLiteral v = 2; v<=sdd_manager_var_count(sisyphus); v+=2) {
 		sur = sdd_conjoin(sur, sdd_manager_literal(v, sisyphus), sisyphus);
 	}
@@ -782,73 +777,8 @@ static vset_t set_create(vdom_t dom, int k, int* proj) {
 			}
 		}
 
-		/*
-		printf("  Creating set on variables: {");
-		for (unsigned int i=0; i<(unsigned int)k; i++) {
-			printf("%i ", proj[i]);
-		}
-		printf("}.\n");
-		 */
 	}
 	add_vset(set);
-
-	if (set->id == 13) {
-
-		/* A difficult set to enumerate, obtained through much sweat and perseverence
-		int* e = malloc(xstatebits * dom->vectorsize);
-        set_e(e,2,2,2,1,2); set_add(set, e); // Necessary
-        set_e(e,2,2,2,0,0); set_add(set, e); // Necessary
-        set_e(e,2,2,2,0,2); set_add(set, e); // Necessary
-        set_e(e,2,2,2,0,1); set_add(set, e); // Necessary
-        set_e(e,2,2,2,1,0); set_add(set, e); // Necessary
-        set_e(e,2,2,2,1,1); set_add(set, e); // Necessary
-        */
-        //set_e(e,2,2,1,0,1); set_add(set, e);
-        //set_e(e,2,2,1,1,1); set_add(set, e);
-        //set_e(e,2,2,2,2,1); set_add(set, e);
-        //set_e(e,2,4,2,2,1); set_add(set, e);
-        //set_e(e,2,4,1,2,1); set_add(set, e);
-        //set_e(e,2,3,2,2,1); set_add(set, e);
-        //set_e(e,2,2,3,1,2); set_add(set, e);
-        //set_e(e,2,2,4,1,2); set_add(set, e);
-        //set_e(e,2,1,4,1,2); set_add(set, e);
-        //set_e(e,2,1,2,1,0); set_add(set, e);
-        //set_e(e,2,1,2,1,1); set_add(set, e);
-        //set_e(e,3,2,3,0,0); set_add(set, e);
-        //set_e(e,4,0,4,0,0); set_add(set, e);
-        //set_e(e,4,2,4,0,0); set_add(set, e);
-        //set_e(e,4,4,0,0,0); set_add(set, e);
-        //set_e(e,4,4,2,0,0); set_add(set, e);
-        //set_e(e,3,3,2,0,0); set_add(set, e);
-        //set_e(e,2,2,2,2,0); set_add(set, e);
-        //set_e(e,2,2,0,0,0); set_add(set, e);
-        //set_e(e,2,2,0,1,0); set_add(set, e);
-        //set_e(e,2,0,2,0,0); set_add(set, e);
-        //set_e(e,2,0,2,0,1); set_add(set, e);
-        //set_e(e,1,2,2,2,2); set_add(set, e);
-        //set_e(e,1,2,1,2,1); set_add(set, e);
-        //set_e(e,1,1,2,1,2); set_add(set, e);
-        //set_e(e,2,2,3,0,2); set_add(set, e);
-        //set_e(e,2,2,4,0,2); set_add(set, e);
-        //set_e(e,2,0,4,0,2); set_add(set, e);
-        //set_e(e,1,0,2,0,2); set_add(set, e);
-        //set_e(e,2,4,0,2,0); set_add(set, e);
-        //set_e(e,2,4,2,2,0); set_add(set, e);
-        //set_e(e,2,3,2,2,0); set_add(set, e);
-        //set_e(e,1,2,0,2,0); set_add(set, e);
-        //set_e(e,1,1,1,1,1); set_add(set, e);
-        //set_e(e,1,0,1,0,1); set_add(set, e);
-        //set_e(e,1,1,0,1,0); set_add(set, e);
-        //set_e(e,1,0,0,0,0); set_add(set, e);
-
-        //small_enum(set);
-
-        //sdd_save_as_dot("small_error.dot", set->sdd);
-
-
-        //fflush(stdout);
-        //getchar();
-	}
 
 	return set;
 }
@@ -861,19 +791,6 @@ static void set_destroy(vset_t set) {
 
 static vrel_t rel_create_rw(vdom_t dom, int r_k, int* r_proj, int w_k, int* w_proj) {
 	static unsigned int id = 0;
-/*
-	printf("[Sdd Relation create] id = %u\n", id);
-	// Output the relation's variables
-	printf("  Relation read: r_k=%i {", r_k);
-	for (int i=0; i<r_k; i++) {
-		printf("%i ", r_proj[i]);
-	}
-	printf("}\n  Relation write: w_k=%i {", w_k);
-	for (int i=0; i<w_k; i++) {
-		printf("%i ", w_proj[i]);
-	}
-	printf("}\n"); fflush(stdout);
-*/
 
 	vrel_t rel = (vrel_t) RTmalloc(sizeof(struct vector_relation));
 	rel->dom = dom;
@@ -955,32 +872,8 @@ static void rel_destroy(vrel_t rel) {
 	rel->sdd = sdd_manager_false(sisyphus);
 }
 
-/* TODO should we copy the state vector in reverse, or not? That is,
-				arr[i_arr] = ( state[i_state] & (1 << (n)) ) ? 1 : 0;
-				versus
-				arr[i_arr] = ( state[i_state] & (1 << (sb-n-1)) ) ? 1 : 0;
- */
 static void state_to_cube(vdom_t dom, int k, const int* proj, const int* state, uint8_t* arr) {
 //	printf("[Sdd] state to cube, k=%i.\n", k);
-	/*
-    if (k == -1) {
-        for (int i=0; i<dom->vectorsize; i++) {
-            const int sb = dom->statebits[i];
-            for (int n=0; n<sb; n++) *arr++ = (*state & (1LL<<(sb-n-1))) ? 1 : -1;
-            state++;
-        }
-    } else {
-        int j=0;
-        for (int i=0; i<dom->vectorsize && j<k; i++) {
-            if (i != proj[j]) continue;
-            const int sb = dom->statebits[i];
-            for (int n=0; n<sb; n++) *arr++ = (*state & (1LL<<(sb-n-1))) ? 1 : 0;
-            state++;
-            j++;
-        }
-    }
-	 *
-	 */
 
 	/* My own re-writeup of Sylvan's state_to_cube method	 */
 	if (k == -1) {
@@ -1022,7 +915,6 @@ void set_add(vset_t set, const int* e) {
 		sdd_initialise_given_rels();
 	}
 	if (set->k == -1) {
-		// ???
 		uint8_t cube[set->dom->vectorsize * xstatebits];
 		state_to_cube(set->dom, set->k, set->proj, e, cube);
 		SddNode* cube_sdd = sdd_getCube(set->state_variables, cube, set->nstate_variables);
@@ -1069,23 +961,11 @@ static int set_member(vset_t set, const int* e) {
 
 static int set_is_empty(vset_t set) {
 	//printf("[Sdd set is empty] set %u ", set->id);
-	/*
-	if (sdd_node_is_false(set->sdd)) {
-
-		printf("(Yes)\n");
-	}
-	else {
-		//SddModelCount mc = set_count_exact(set);
-		//printf("(No, %llu models: ", mc);
-		//small_enum(set);
-		//printf(")\n");
-	}
-	*/
 	print_footprint();
 	unsigned int fp = sdd_memory_live_footprint();
 	if (fp > peak_footprint) peak_footprint = fp;
 	if (sdd_node_is_false(set->sdd)) {
-		Warning(info, "Peak %u\n", peak_footprint);
+		Warning(info, "Peak %u\n", peak_footprint); // TODO only do this if verbose
 		return 1;
 	}
 //	Printf(info, "[set_is_empty] %u not empty yet.\n", set->id);
@@ -1143,79 +1023,13 @@ static void set_enum(vset_t set, vset_element_cb cb, void* context) {
 			}
 //			Printf(info, "[set enum %u]  Callback...\n", set->id);
 			cb(context, vec);
-/*
-			Printf(info, "[set enum %u], back from callback.\n", set->id);
-			for (int i=0; i<set->k; i++) {
-				Printf(info, "%X ", vec[i]);
-			} Printf(info, "\n");
-			for (int i=0; i<set->dom->vectorsize * xstatebits; i++) {
-				if ((i%16) == 0 && i != 0) {
-					Printf(info, " ");
-				}
-				Printf(info, "%u", mas.e[i]);
-			}
-			Printf(info, "\n");
-*/
 			i++;
-/*
-			if (i > mc) {
-				printf("  \n\nWell that's curious. We got more elements than we counted models.\n");
-				fflush(stdout);
-				getchar();
-			}
-*/
 		}
 		sdd_mit_free(mas);
-/*
-		if (i < mc) {
-			printf("\n\nWell that's curious. We got less elements than we counted models.\n"); fflush(stdout);
-			getchar();
-		}
-*/
 	}
 
 	// !! this code is copy-pasted from rel_update
 
-/*
-	if (vtree_increment_config == 6 || vtree_increment_config == 7 || vtree_increment_config == 8) {
-		if (rel_update_smart_i != 0) {
-			// An update has occurred
-			if (rel_update_smart_i == 1) {
-//				clock_t before_inc = clock();
-				rel_update_smart_temp = sdd_disjoin(rel_update_smart_temp, rel_update_smart_cache[0], sisyphus);
-				SddNode* disjoin = sdd_disjoin(rel->sdd, rel_update_smart_temp, sisyphus);
-//				rel_increment_time += (double)(clock() - before_inc);
-//				rel_update_time += (double)(clock() - before);
-				sdd_set_rel_and_ref(rel, disjoin);
-			} else {
-//					 There is still stuff left over in the cache
-//					 add the list to rel_update_smart_temp
-//				clock_t before_inc = clock();
-				for (int b=0; b<6; b++) {
-					for (unsigned int i=0; i<rel_update_smart_cache_size; i += (1 << (b+1))) {
-						if (sdd_node_is_false(rel_update_smart_cache[i+(1<<b)])) {
-							continue;
-						}
-						rel_update_smart_cache[i] = sdd_disjoin(rel_update_smart_cache[i], rel_update_smart_cache[i+(1<<b)], sisyphus);
-					}
-				}
-				rel_update_smart_temp = sdd_disjoin(rel_update_smart_temp, rel_update_smart_cache[0], sisyphus);
-				SddNode* disjoin = sdd_disjoin(dst->sdd, rel_update_smart_temp, sisyphus);
-//				rel_increment_time += (double)(clock() - before_inc);
-//				rel_update_time += (double)(clock() - before);
-				sdd_set_rel_and_ref(rel, disjoin);
-			}
-		}
-	}
-	else if (!sdd_node_is_false(rel_update_smart_temp)) {
-//		clock_t before_inc = clock();
-		SddNode* disjoin = sdd_disjoin(rel->sdd, rel_update_smart_temp, sisyphus);
-//		rel_increment_time += (double)(clock() - before_inc);
-//		rel_update_time += (double)(clock() - before);
-		sdd_set_rel_and_ref(rel, disjoin);
-	}
-*/
-	//  (end of code copy-pasted from rel_update)
 
 //	Printf(info, "[set enum] Done.\n");
 //	dummy = cb;
@@ -1305,27 +1119,7 @@ static void set_union(vset_t dst, vset_t src) {
 			//SddModelCount srcmc = set_count_exact(src);
 			//SddModelCount dstmc = set_count_exact(dst);
 			debug_time += (double)(clock() - before);
-//			dst->sdd = sdd_union;
 			sdd_set_and_ref(dst, sdd_union);
-/*
-			before = clock();
-			//SddModelCount unionmc = set_count_exact(dst);
-			debug_time += (double)(clock() - before);
-			if (unionmc > srcmc + dstmc) {
-				printf("  [Sdd union] something fishy going on here, %llu cup %llu = %llu.\n", srcmc, dstmc, unionmc);
-				dst->sdd = dstSdd;
-				set_enum(dst, 0, 0);
-				set_enum(src, 0, 0);
-				dst->sdd = sdd_union;
-				set_enum(dst, 0, 0);
-				sdd_save_as_dot("src.dot", src->sdd);
-				sdd_save_as_dot("dst.dot", dst->sdd);
-				sdd_save_as_dot("union.dot", sdd_union);
-
-				fflush(stdout);
-				getchar();
-			}
-*/
 		}
 	}
 }
@@ -1362,15 +1156,7 @@ static void set_intersect(vset_t dst, vset_t src) {
 
 static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 	static unsigned int ncalls = 0; ncalls++;
-/*
-	Printf(info, "[Sdd set next %u]   %u := rel %u (*) set %u.\n", ncalls, dst->id, rel->id, src->id);
-	SddModelCount mcSrc = sdd_model_count(src->sdd, sisyphus);
-	SddModelCount mcDst = sdd_model_count(dst->sdd, sisyphus);
-	SddModelCount mcRel = sdd_model_count(rel->sdd, sisyphus);
-	Printf(info, "  [Sdd set next]  #src=%llu #dst=%llu #rel=%llu\n", mcSrc, mcDst, mcRel);
-*/
 	if (sdd_node_is_false(rel->sdd)) {
-//		Printf(info, "  [Sdd set next]  Rel has no models, so exiting.\n");
 		sdd_deref(dst->sdd, sisyphus);
 		dst->sdd = sdd_manager_false(sisyphus);
 		return;
@@ -1397,7 +1183,6 @@ static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 	if (exists_map == 0) {
 		exists_map = malloc(sizeof(int) * (n + 1));
 	}
-//	int* exists_map = malloc(sizeof(int) * (n+1));
 	unsigned int sdd_var;
 	SddNode* existed;
 	// Initialise map to zero
@@ -1424,20 +1209,6 @@ static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 				exists_map[sdd_var] = 1;
 			}
 		}
-	/*
-		printf("  [Sdd set next]  Exists map: ");
-		for (int i=0; i <= n; i++) {
-			printf("%i", exists_map[i]);
-			if (i % 16 == 0) printf(" ");
-		}
-		printf("\n");
-		//printf("  [Sdd set next]  Existing..."); //prompt();
-		for (SddLiteral v = 1; v <= n; v += 2) {
-			printf("  [Sdd next set] Existing var %lu...\n", v);
-			dst->sdd = sdd_exists(v, dst->sdd, sisyphus);
-			printf("  [Sdd set next] Existed!\n");
-		}
-		 */
 		before = clock();
 		existed = sdd_exists_multiple(exists_map, conj, sisyphus);
 		exists_time += (double)(clock() - before);
@@ -1513,51 +1284,10 @@ static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 			var_map[sdd_var] = sdd_var - 1;
 		}
 	}
-/*
-	printf("  [Sdd set next] Rename map: ");
-	for (int v=0; v<=n; v++) {
-		printf(" (%i %li)", v, var_map[v]);
-		if (v%16 == 0) printf("  ");
-	}
-	printf("\n");
-*/
 
-	// Diagnostics
-	/* On input Rel 2 (*) Set 15
-	 * With rel 2 = {(*0,*1)},
-	 * The conjunction goes well, but then the renaming goes astray, and loses all its models,
-	 *   at least according to set_enum.
-	 *   The thing is that set_enum conjoins a set with setting all primes to 0,
-	 *   so probably something in the renaming leaves the primed variables of set 15 alive,
-	 *   and somehow fails to rename them to unprimed variables.
-	 *   But why only for set 15?
-	 */
 
 	SddNode* renamed = sdd_rename_variables(existed, var_map, sisyphus);
 	sdd_set_and_ref(dst, renamed);
-//	dst->sdd = renamed; // Replaced by sdd_set_and_ref
-//	before = clock(); // TODO remove?
-//	SddNode* renamedZero = sdd_conjoin(renamed, sdd_primes_zero(), sisyphus);
-//	debug_time += (double)(clock() - before);
-//	printf("  [Sdd set next]  Renamed! #conj = %llu. Here it is.\n", mcSrc);
-	/* For debugging purposes
-	if (sdd_node_is_false(renamedZero)) {
-		sdd_save_as_dot("relatio.dot", rel->sdd);
-		sdd_save_as_dot("reached.dot", src->sdd);
-		sdd_save_as_dot("conjunc.dot", conj);
-		sdd_save_as_dot("renamed.dot", renamed);
-		sdd_save_as_dot("existed.dot", existed);
-		printf("  [Sdd set next]  No models left after renaming. Very strange. See 'renamed.dot' and 'conjunc.dot'.\n");
-		fflush(stdout);
-		getchar();
-		return;
-	}
-	*/
-
-//	Printf(info, "[set next] Complete. New dst set:\n");
-//	vset_exposition(dst);
-
-	//set_enum(dst, 0, 0);
 }
 
 static void set_prev(vset_t dst, vset_t src, vrel_t rel, vset_t univ) {
@@ -1570,35 +1300,21 @@ static void set_prev(vset_t dst, vset_t src, vrel_t rel, vset_t univ) {
 }
 
 static void set_project(vset_t dst, vset_t src) {
-//	static unsigned int ncalls = 0; ncalls++;
-//	Printf(info, "[set project] %u := %u\n",dst->id, src->id);
-//	printf("[Sdd project %u] set %u := set %u (mc = %llu) ", ncalls, dst->id, src->id, set_count_exact(src));
-	//small_enum(src); printf("\n");
 	// $$> Static allocation update
 	static int* exists_map = 0;
 	if (!vset_domains_are_equal(dst, src)) {
 		if (src->k == -1) {
-//			printf("  [Sdd project] src->k = -1, nsv=%u so existing away.\n", dst->nstate_variables);
-			//printf("  [Sdd project] Before quantifying, dst is: \n");
-			//set_enum(dst, 0, 0);
-			//printf("  [Sdd project] Before quantifying, src is:\n");
-			//set_enum(src, 0, 0);
-			// Exists!
 			if (exists_map == 0) {
 				exists_map = malloc((sdd_manager_var_count(sisyphus)+1) * sizeof(int)); // TODO allocate statically (done)
 			}
-//			int* exists_map = malloc((sdd_manager_var_count(sisyphus)+1) * sizeof(int));
 			exists_map[0] = 0;
 			// Set the primed variables to non-quantified
 			for (int v=0; v<sdd_manager_var_count(sisyphus)/2; v++) {
 				exists_map[2*v+2] = 0;
 			}
-			//printf("  [Sdd project] Quantify primed variables: No.\n");
 			// Quantify away any state variables that do not appear in this set
 			int var=0;
-//			printf("  ");
 			for (unsigned int i=0; i<dst->nstate_variables; i++) {
-//				printf(" %i=%i", i, dst->state_variables[i]);
 				while (var < dst->state_variables[i]) {
 					exists_map[var+1] = 1;
 					var += 2;
@@ -1606,38 +1322,18 @@ static void set_project(vset_t dst, vset_t src) {
 				exists_map[var+1] = 0;
 				var += 2;
 			}
-//			printf("\n");
-			//printf("  [Sdd project] Did the skipping part.\n");
 			while (var < sdd_manager_var_count(sisyphus)) {
 				exists_map[var+1] = 1;
 				var += 2;
 			}
-/*
-			printf("  [Sdd project] Exists map: ");
-			for (int v=0; v <= sdd_manager_var_count(sisyphus); v++) {
-				if (v % 16 == 1) printf(" ");
-				printf("%i", exists_map[v]);
-			}
-			printf("\n");
-*/
-			//printf("\n  [Sdd project] Quantifying the variables...\n");
 			clock_t before = clock();
 			SddNode* proj = sdd_exists_multiple(exists_map, src->sdd, sisyphus); // Replaced by sdd_set_and_ref
 			exists_time += (double)(clock() - before);
 			sdd_set_and_ref(dst, proj);
-//			dst->sdd = proj;
-//			free(exists_map); // don't do this, now that exists_map is allocated statically
 
-			// Save the fact that dst is now defined over the variables of src
-			// Actually, don't do that
-			//vset_set_domain(dst, src);
-
-			//printf("  [Sdd project] Ended up with this set:\n");
-			//set_enum(dst, 0, 0);
 		}
 		else {
-			// ???
-			printf("  [Sdd project] ERRORR HELP I don't know what to do; src and dst defined over different variables!\n");
+			Abort("Error. in SDD set_project, src and dst are defined over different variables.\n");
 			vset_exposition(src);
 			vset_exposition(dst);
 		}
@@ -1658,23 +1354,6 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 //	Printf(info, "[Sdd rel add copy] Relation %u add\n", rel->id);
 	nscb_time += (double)(clock() - clock_before_nscb);
 	vrel_ll_t rel_ll = get_vrel(rel->id);
-/*
-	vrel_exposition(rel);
-	for (int i=0; i<rel_ll->r_k; i++) {
-		printf("%i ", src[i]);
-	}
-	printf(" -->  ");
-	for (int i=0; i<rel_ll->w_k; i++) {
-		printf("%i ", dst[i]);
-	}
-	printf("  cpy = ");
-	for (int i=0; i<rel_ll->r_k + rel_ll->w_k; i++) {
-		printf("%i ", cpy[i]);
-	}
-	printf("\n");
-	getchar();
-	fflush(stdout);
-*/
 	clock_t before = clock();
 	SddNode* srcSdd = sdd_manager_true(sisyphus);
 	SddNode* dstSdd = sdd_manager_true(sisyphus);
