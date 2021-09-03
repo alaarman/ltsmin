@@ -82,7 +82,6 @@ unsigned int rel_update_smart_i = 0;
 unsigned int peak_footprint = 0;
 
 
-// TODO implement this
 // Do and undo functionality
 struct vtree_rotation {
 	SddLiteral dissection_literal;
@@ -107,17 +106,6 @@ void print_footprint() {
 			100.0f * exists_time / time_elapsed, 100.0f * union_time / time_elapsed,
 			100.0f * conjoin_time / time_elapsed, 100.0f * rel_update_time / time_elapsed, 100.0f* rel_increment_time / time_elapsed,
 			100.0f * sdd_enumerate_time / time_elapsed);
-	/*
-	printf("Time profile: E|U|I|R|Ri|enum\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f\n",
-			exists_time / CLOCKS_PER_SEC, union_time / CLOCKS_PER_SEC,
-			conjoin_time / CLOCKS_PER_SEC, rel_update_time / CLOCKS_PER_SEC, rel_increment_time / CLOCKS_PER_SEC,
-			sdd_enumerate_time / CLOCKS_PER_SEC);
-	printf("Time profile: E|U|I|R|Ri|enum\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f\n",
-			100.0f * exists_time / time_elapsed, 100.0f * union_time / time_elapsed,
-			100.0f * conjoin_time / time_elapsed, 100.0f * rel_update_time / time_elapsed, 100.0f* rel_increment_time / time_elapsed,
-			100.0f * sdd_enumerate_time / time_elapsed);
-	printf("Memory footprint: gc[%u]\t%lu\t%lu  |\t%lu\n", gc_count,sdd_manager_live_count(sisyphus)/1000, sdd_manager_live_size(sisyphus) / 1024, sdd_manager_dead_size(sisyphus) / 1024);
-	 */
 }
 
 /* Make the specified target into an integer,
@@ -158,14 +146,11 @@ void vtree_make_integer(Vtree* target) {
  */
 void vtree_from_integer_tree(Vtree* tree_int, SddManager* manager_int) {
 	Vtree* root = sdd_manager_vtree(sisyphus);
-//	printf("[vtree from integer] integer position: %li\n", sdd_vtree_position(tree_int));
 	SddLiteral dissection_lit_root = 2 * xstatebits * vtree_dissection_literal(tree_int);
 	Vtree** root_location = sdd_vtree_location(root, sisyphus);
 	Vtree* parent;
 
 	if (sdd_vtree_is_leaf(tree_int)) {
-		// Make this integer right-linear ? Make it balanced? Leave it up to the user.
-//		printf("[vtree from integer]   Uh oh, reached a leaf.\n");
 		// First, find the right Vtree node.
 		Vtree* int_parent = sdd_vtree_parent(tree_int);
 		SddLiteral int_parent_dis = 2 * xstatebits * vtree_dissection_literal(int_parent);
@@ -196,7 +181,6 @@ void vtree_from_integer_tree(Vtree* tree_int, SddManager* manager_int) {
 //		sdd_vtree_save_as_dot("after-rotation.dot", root);
 	}
 	else {
-//		printf("  [vtree from integer] Child %li\n", sdd_vtree_position(tree_int));
 		// tree_int is not the root of the integer template tree
 		Vtree* intended_node = get_vtree_by_dissection_literal(root, dissection_lit_root);
 		parent            = sdd_vtree_parent(intended_node);
@@ -208,9 +192,6 @@ void vtree_from_integer_tree(Vtree* tree_int, SddManager* manager_int) {
 			intended_node = get_vtree_by_dissection_literal(root, dissection_lit_root);
 			parent = sdd_vtree_parent(intended_node);
 			parent_dis = vtree_dissection_literal(parent);
-//			low = vtree_lowest_var_nonprimed(intended_node);
-//			high = vtree_highest_var_nonprimed(intended_node);
-//			printf("  [vtree from integer] Rotated\t%li | %li.\n", low, high);
 		}
 		vtree_from_integer_tree(sdd_vtree_left (tree_int), manager_int);
 		vtree_from_integer_tree(sdd_vtree_right(tree_int), manager_int);
@@ -330,8 +311,6 @@ int min(int a, int b) {
 }
 
 // Penalty: Sum over distances between all variables in relation, oblivious to read/write roles
-// TODO refactor into bits, maybe?
-// TODO check again whether this is right
 unsigned int vtree_penalty_5(Vtree* tree) {
 	unsigned int penalty = 0;
 	Vtree* v1_vtree; Vtree* v2_vtree;
@@ -505,7 +484,6 @@ void heuristic_vtree_search(Vtree* tree_int, SddManager* manager_int) {
 		for (SddLiteral v=1; v < sdd_manager_var_count(manager_int); v++) {
 			if ((clock() - before) / CLOCKS_PER_SEC > vtree_search_timeout) break;
 //			printf("Start search %i %li\n", i, v); fflush(stdout);
-			// TODO use the rotation struct
 			target = get_vtree_by_dissection_literal(sdd_manager_vtree(manager_int), v);
 //			printf("Got the target: %lu.\n", sdd_vtree_position(target)); fflush(stdout);
 //			tree_int = sdd_manager_vtree(manager_int);
@@ -526,57 +504,12 @@ void heuristic_vtree_search(Vtree* tree_int, SddManager* manager_int) {
 				penalty_min = penalty;
 //				printf("Found a better Vtree by rotating %lu yielding %u\n", dis_min, penalty); fflush(stdout);
 			}
-			/*
-
-
-			if (target == sdd_vtree_left(parent)) {
-//					printf("Rotating right..."); fflush(stdout);
-				sdd_vtree_rotate_right(parent, manager_int, 0);
-//					printf("Done.\n"); fflush(stdout);
-				tree_int = sdd_manager_vtree(manager_int);
-				penalty = vtree_penalty(tree_int);
-//					 Undo the rotation
-				sdd_vtree_rotate_left(parent, manager_int, 0);
-				tree_int = sdd_manager_vtree(manager_int);
-			} else {
-//					printf("Rotating left..."); fflush(stdout);
-				sdd_vtree_rotate_left(target, manager_int, 0);
-//					printf("Done.\n");
-				tree_int = sdd_manager_vtree(manager_int);
-				penalty = vtree_penalty(tree_int);
-//					printf("Rotating right..."); fflush(stdout);
-				sdd_vtree_rotate_right(target, manager_int, 0);
-				tree_int = sdd_manager_vtree(manager_int);
-//					printf("Done.\n"); fflush(stdout);
-			}
-			 */
 			// Save the stats
 			if (penalty < penalty_min) {
 //					printf("Found a better Vtree by rotating %lu yielding %u\n", dis_min, penalty); fflush(stdout);
 				dis_min = v;
 				penalty_min = penalty;
 			}
-				/*
-			if (target != sdd_manager_vtree(manager_int)) {
-//				Do the rotation
-				printf("Rotating up... "); fflush(stdout);
-				sdd_vtree_rotate_up(target, manager_int);
-				printf("Done.\n"); fflush(stdout);
-//				Compute the penalty
-				penalty = penalty_1(tree_int);
-//				Undo the rotation
-				printf("Rotating down... "); fflush(stdout);
-				target = get_vtree_by_dissection_literal(tree_int, v);
-				sdd_vtree_rotate_down(target, manager_int);
-				printf("Done.\n"); fflush(stdout);
-
-				if (penalty < penalty_min) {
-					printf("Found a better Vtree.\n");
-					dis_min = v;
-					penalty_min = penalty;
-				}
-			}
-				 */
 		}
 		// If an improvement is found
 		if (penalty_min < penalty_current) {
@@ -609,16 +542,14 @@ void find_static_vtree() {
 
 	// Convert the "draft" tree with integer-labeled leaves to
 	//   a larger one with bit-labeled leaves
-//	sdd_vtree_save_as_dot("vtree-avt.dot", sdd_manager_vtree(manager_int));
 	vtree_from_integer_tree(sdd_manager_vtree(manager_int), manager_int);
-//	sdd_vtree_save_as_dot("vtree-full.dot", sdd_manager_vtree(sisyphus));
 	vtree_setup_time = (double)(clock() - before);
 }
 
 /* This function is called once, when the exploration is about to begin
  */
 void sdd_initialise_given_rels() {
-	printf("initialise given rels.\n");  fflush(stdout);
+	Printf(info, "initialise given rels.\n");  fflush(stdout);
 	if (exploration_started) return;
 	exploration_started = 1;
 	Vtree* tree = sdd_vtree_new(2 * xstatebits * first_vset->set->dom->vectorsize, "right");
@@ -633,7 +564,7 @@ void sdd_initialise_given_rels() {
 	for (vrel_ll_t rel = first_vrel; rel != 0; rel = rel->next) {
 		rel->rel->sdd = sdd_manager_false(sisyphus);
 	}
-	printf("SDD Variable Tree and Manager are initialised..\n"); fflush(stdout);
+	Printf(info, "SDD Variable Tree and Manager are initialised..\n"); fflush(stdout);
 }
 
 static SddModelCount set_count_exact(vset_t set) {
@@ -784,8 +715,6 @@ static vset_t set_create(vdom_t dom, int k, int* proj) {
 }
 
 static void set_destroy(vset_t set) {
-//	printf("[Sdd] set destroy.\n");
-	// :-(
 	set->sdd = sdd_manager_false(sisyphus);
 }
 
@@ -794,7 +723,6 @@ static vrel_t rel_create_rw(vdom_t dom, int r_k, int* r_proj, int w_k, int* w_pr
 
 	vrel_t rel = (vrel_t) RTmalloc(sizeof(struct vector_relation));
 	rel->dom = dom;
-//	rel->sdd = sdd_manager_false(sisyphus);
 	if (exploration_started) {
 		rel->sdd = sdd_manager_false(sisyphus);
 	} else {
@@ -866,16 +794,13 @@ static vrel_t rel_create_rw(vdom_t dom, int r_k, int* r_proj, int w_k, int* w_pr
 }
 
 static void rel_destroy(vrel_t rel) {
-//	printf("[Sdd] rel destroy.\n");
-	// TODO like, deallocate or gc
 	sdd_deref(rel->sdd, sisyphus);
 	rel->sdd = sdd_manager_false(sisyphus);
 }
 
 static void state_to_cube(vdom_t dom, int k, const int* proj, const int* state, uint8_t* arr) {
-//	printf("[Sdd] state to cube, k=%i.\n", k);
 
-	/* My own re-writeup of Sylvan's state_to_cube method	 */
+	/* A re-write for SDD, of Sylvan's state_to_cube method	 */
 	if (k == -1) {
 		int sb;
 		int i_arr = 0;
@@ -910,7 +835,6 @@ static void state_to_cube(vdom_t dom, int k, const int* proj, const int* state, 
 // e has length dom->vectorsize and each 4-byte integer contains xstatebits bits
 void set_add(vset_t set, const int* e) {
 	// This function is the first function that is called when exploration starts
-//	Printf(info, "[set add] set %u\n", set->id);
 	if (!exploration_started) {
 		sdd_initialise_given_rels();
 	}
@@ -938,7 +862,6 @@ void set_add(vset_t set, const int* e) {
 }
 
 static int set_member(vset_t set, const int* e) {
-//	Printf(info, "[Sdd set member] set %u.\n", set->id);
 	SddNode* elem = sdd_manager_true(sisyphus);
 	vset_ll_t set_ll = get_vset(set->id);
 	if (set_ll->k == -1) {
@@ -960,7 +883,6 @@ static int set_member(vset_t set, const int* e) {
 }
 
 static int set_is_empty(vset_t set) {
-	//printf("[Sdd set is empty] set %u ", set->id);
 	print_footprint();
 	unsigned int fp = sdd_memory_live_footprint();
 	if (fp > peak_footprint) peak_footprint = fp;
@@ -968,36 +890,26 @@ static int set_is_empty(vset_t set) {
 		Warning(info, "Peak %u\n", peak_footprint); // TODO only do this if verbose
 		return 1;
 	}
-//	Printf(info, "[set_is_empty] %u not empty yet.\n", set->id);
 	return 0;
 }
 
 static int set_equal(vset_t set1, vset_t set2) {
-//	printf("[Sdd set equal] set %u == set %u?\n", set1->id, set2->id);
 	return set1->sdd == set2->sdd;
 }
 
 static void set_clear(vset_t set) {
-//	Printf(info, "[Sdd set clear] set %u := (empty)\n", set->id);
 	sdd_deref(set->sdd, sisyphus);
 	set->sdd = sdd_manager_false(sisyphus);
-	//printf("  [Sdd set clear] Cleared set.\n");
 }
 
 static void set_copy(vset_t dst, vset_t src) {
-//	Printf(info, "[set copy] %u := %u\n", dst->id, src->id);
-	//printf("[Sdd set copy] set %u := set %u (mc = %llu)", dst->id, src->id, set_count_exact(src));
-	//small_enum(src); printf("\n");
 	sdd_set_and_ref(dst, src->sdd);
-//	dst->sdd = src->sdd;
 
 	// Save the fact that dst is now defined over the variables of src
 	vset_set_domain(dst, src);
 }
 
 static void set_enum(vset_t set, vset_element_cb cb, void* context) {
-//	SddModelCount mc = set_count_exact(set);
-//	Printf(info, "[Sdd enum v3] set %u (%llu models) %i variables\n", set->id, mc, set->k);
 	if (sdd_node_is_false(set->sdd)) {
 //		Printf(info, "    (empty)\n");
 	}
@@ -1027,17 +939,9 @@ static void set_enum(vset_t set, vset_element_cb cb, void* context) {
 		}
 		sdd_mit_free(mas);
 	}
-
-	// !! this code is copy-pasted from rel_update
-
-
-//	Printf(info, "[set enum] Done.\n");
-//	dummy = cb;
-//	dummy = context;
 }
 
 static void set_update(vset_t dst, vset_t src, vset_update_cb cb, void* context) {
-//	printf("[Sdd set update]\n");
 	dummy = dst;
 	dummy = src;
 	dummy = cb;
@@ -1051,7 +955,6 @@ static void set_example(vset_t set, int* e) {
 }
 
 static void set_count(vset_t set, long* nodes, double* elements) {
-//	printf("[Sdd set count] set %u\n", set->id);
 	if (nodes != NULL) {
 		// we use 8 in sdd_size(set->sdd) * 8 because that is the size of a (sub,prime) element
 		//*nodes = sdd_count(set->sdd) * 18 * sizeof(unsigned int) + sdd_size(set->sdd) * 8;
@@ -1083,20 +986,10 @@ static void rel_count(vrel_t set, long* nodes, double* elements) {
 
 static void set_union(vset_t dst, vset_t src) {
 	static unsigned int ncalls = 0; ncalls++;
-//	Printf(info, "[set union] dst = %u  src = %u\n", dst->id, src->id);
-//	printf("[Sdd set union %u]: %u := %u + %u  (mc = %llu vs %llu) (k=%i vs %i)\n", ncalls, dst->id, dst->id, src->id,
-//			set_count_exact(src), set_count_exact(dst), src->k, dst->k);
-//	SddNode* dstSdd = dst->sdd;
-//	SddModelCount srcmc = 0, dstmc = 0, unionmc = 0;
 	if (sdd_node_is_false(dst->sdd)) {
-//		printf("  [Sdd set union] dst is empty.\n");
 		sdd_set_and_ref(dst, src->sdd);
-//		dst->sdd = src->sdd;
-		//printf("  [Sdd set union] But not anymore! %llu\n", sdd_model_count(dst->sdd, sisyphus));
-		//printf("  [Sdd set union] Because src %u had %llu.\n", sdd_model_count(src->sdd, sisyphus));
 	}
 	else if (sdd_node_is_false(src->sdd)) {
-//		printf("  [Sdd set union] src is empty.\n");
 		// Do nothing.
 	}
 	else {
@@ -1115,25 +1008,17 @@ static void set_union(vset_t dst, vset_t src) {
 			clock_t before = clock();
 			SddNode* sdd_union = sdd_disjoin(dst->sdd, src->sdd, sisyphus);
 			union_time += (double)(clock() - before);
-			before = clock();
-			//SddModelCount srcmc = set_count_exact(src);
-			//SddModelCount dstmc = set_count_exact(dst);
-			debug_time += (double)(clock() - before);
 			sdd_set_and_ref(dst, sdd_union);
 		}
 	}
 }
 
 static void set_minus(vset_t dst, vset_t src) {
-//	Printf(info, "[set minus] dst = %u  src = %u\n", dst->id, src->id);
-	//	printf("[Sdd set minus] set %u := %u \\ %u   (mc %u = %llu,  mc %u = %llu)\n", dst->id, dst->id, src->id, dst->id, set_count_exact(dst), src->id, set_count_exact(src));
 	if (dst->sdd != src->sdd) {
 		clock_t before = clock();
 		SddNode* diff = sdd_conjoin(dst->sdd, sdd_negate(src->sdd, sisyphus), sisyphus);
 		conjoin_time += (double) (clock() - before);
 		sdd_set_and_ref(dst, diff);
-//		dst->sdd = sdd_conjoin(dst->sdd, sdd_negate(src->sdd, sisyphus), sisyphus);
-		//printf("  [Sdd set minus] now &(%u->sdd) = %p\n", dst->id, dst->sdd);
 	}
 	else {
 		sdd_deref(dst->sdd, sisyphus);
@@ -1143,7 +1028,6 @@ static void set_minus(vset_t dst, vset_t src) {
 }
 
 static void set_intersect(vset_t dst, vset_t src) {
-//	Printf(info, "[set intersect] set %u := %u /\\ %u.\n", dst->id, dst->id, src->id);
 	if (dst->sdd != src->sdd) {
 		clock_t before = clock();
 		SddNode* conjoined = sdd_conjoin(dst->sdd, src->sdd, sisyphus);
@@ -1151,7 +1035,6 @@ static void set_intersect(vset_t dst, vset_t src) {
 		sdd_set_and_ref(dst, conjoined);
 //		dst->sdd = sdd_conjoin(dst->sdd, src->sdd, sisyphus);
 	}
-	//printf("  [set intersect] now mc = %u", (unsigned int) sdd_model_count(dst->sdd, sisyphus));
 }
 
 static void set_next(vset_t dst, vset_t src, vrel_t rel) {
@@ -1213,7 +1096,6 @@ static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 		existed = sdd_exists_multiple(exists_map, conj, sisyphus);
 		exists_time += (double)(clock() - before);
 		break;
-	//	mcSrc = sdd_model_count(existed, sisyphus);
 	case 1: // integer by integer
 		existed = conj;
 		for (int v=0; v<rel_ll->r_k; v++) {
@@ -1255,20 +1137,13 @@ static void set_next(vset_t dst, vset_t src, vrel_t rel) {
 	}
 
 	if (sdd_node_is_false(existed)) {
-//		printf("  [Sdd set next]  Existed. No models. Exit.\n");
 		sdd_deref(dst->sdd, sisyphus);
 		dst->sdd = sdd_manager_false(sisyphus);
 		return;
 	}
-//	printf("  Existed! #conj=%llu\n  [Sdd set next] Renaming...", mcSrc);
 
 	// Rename the primed variables to unprimed variables
-	// --> Static allocation update
 	SddLiteral var_map[n+1];
-//	static SddLiteral* var_map = 0;
-//	if (var_map == 0) {
-//		var_map = malloc(sizeof(int) * (n + 1));
-//	}
 	for (int i=0; i<=n; i++) {
 		var_map[i] = i;
 	}
@@ -1296,11 +1171,10 @@ static void set_prev(vset_t dst, vset_t src, vrel_t rel, vset_t univ) {
 	dummy = src;
 	dummy = rel;
 	dummy = univ;
-	// TODO
 }
 
 static void set_project(vset_t dst, vset_t src) {
-	// $$> Static allocation update
+	// Static allocation update
 	static int* exists_map = 0;
 	if (!vset_domains_are_equal(dst, src)) {
 		if (src->k == -1) {
@@ -1351,7 +1225,6 @@ static void set_zip(vset_t dst, vset_t src) {
 }
 
 static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* cpy) {
-//	Printf(info, "[Sdd rel add copy] Relation %u add\n", rel->id);
 	nscb_time += (double)(clock() - clock_before_nscb);
 	vrel_ll_t rel_ll = get_vrel(rel->id);
 	clock_t before = clock();
@@ -1366,7 +1239,6 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 
 	switch (vtree_increment_config) {
 	case 0:
-//		printf("Please use the option --vtree-increment=1|2|3|4|5|6|7|8.\n");
 		// Prepare srcSdd
 		for (int v=0; v<rel_ll->r_k; v++) {
 	//		printf("  [Sdd rel add copy] Read variable %i: %i\n", v, rel_ll->r_proj[v]);
@@ -1392,19 +1264,6 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 					dstSdd = sdd_conjoin    (dstSdd, getLiteral(var, dst[v] & (1 << i), 1), sisyphus);
 				}
 			}
-/*
-			for (int i=0; i<xstatebits; i++) {
-				var = xstatebits*rel_ll->w_proj[v] + i + 1;
-				if (cpy && cpy[v]) {
-					copy_literal = sdd_disjoin(sdd_conjoin(getLiteral(var, 0, 0), getLiteral(var, 0, 1), sisyphus),
-											   sdd_conjoin(getLiteral(var, 1, 0), getLiteral(var, 1, 1), sisyphus), sisyphus);
-					dstSdd = sdd_conjoin(dstSdd, copy_literal, sisyphus);
-				} else {
-					dstSdd = sdd_conjoin    (dstSdd, getLiteral(var, dst[v] & (1 << i), 1), sisyphus);
-				}
-			}
-*/
-//				If this variable is copied, constrain srcSdd???
 		}
 		w = 0;
 		for (int v=0; v<rel_ll->r_k; v++) {
@@ -1419,28 +1278,20 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 			}
 		}
 
-	//	printf("  [Sdd rel add cpy] edge: %llu and %llu. ", sdd_model_count(srcSdd, sisyphus), sdd_model_count(dstSdd, sisyphus));
 		src_and_dst = sdd_conjoin(srcSdd, dstSdd, sisyphus);
-	//	printf("Ok. |.|=%llu. Add: ", sdd_model_count(src_and_dst, sisyphus));
-	//	rel->sdd = sdd_disjoin(rel->sdd, src_and_dst, sisyphus); // Replaced by sdd_set_rel_and_ref
 		SddNode* disjoin = sdd_disjoin(rel->sdd, src_and_dst, sisyphus);
 		sdd_set_rel_and_ref(rel, disjoin);
-//		rel_update_smart_temp = sdd_disjoin(rel_update_smart_temp, src_and_dst, sisyphus);
-	//	printf("Ok.\n"); //[Sdd rel add cpy] Now rel has %llu models.\n", sdd_model_count(rel->sdd, sisyphus));
 		break;
 	case 1:
 		// Prepare srcSdd
 		for (int v=0; v<rel_ll->r_k; v++) {
-	//		printf("  [Sdd rel add copy] Read variable %i: %i\n", v, rel_ll->r_proj[v]);
 			for (int i=0; i<xstatebits; i++) {
 				var = xstatebits*rel_ll->r_proj[v] + i + 1;
 				srcSdd = sdd_conjoin(srcSdd, getLiteral(var, src[v] & (1 << i), 0), sisyphus);
 			}
 		}
 		// Prepare dstSdd
-		//printf("  [Sdd rel add copy] Finished src, dst in cases k != -1"); fflush(stdout);
 		for (int v=0; v<rel_ll->w_k; v++) {
-//			printf("  [Sdd rel add copy] Write variable %i: %i\n", v, rel_ll->w_proj[v]); fflush(stdout);
 			if (cpy && cpy[v]) {
 				for (int i=0; i<xstatebits; i++) {
 					var = xstatebits*rel_ll->w_proj[v] + i + 1;
@@ -1454,19 +1305,6 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 					dstSdd = sdd_conjoin    (dstSdd, getLiteral(var, dst[v] & (1 << i), 1), sisyphus);
 				}
 			}
-/*
-			for (int i=0; i<xstatebits; i++) {
-				var = xstatebits*rel_ll->w_proj[v] + i + 1;
-				if (cpy && cpy[v]) {
-					copy_literal = sdd_disjoin(sdd_conjoin(getLiteral(var, 0, 0), getLiteral(var, 0, 1), sisyphus),
-											   sdd_conjoin(getLiteral(var, 1, 0), getLiteral(var, 1, 1), sisyphus), sisyphus);
-					dstSdd = sdd_conjoin(dstSdd, copy_literal, sisyphus);
-				} else {
-					dstSdd = sdd_conjoin    (dstSdd, getLiteral(var, dst[v] & (1 << i), 1), sisyphus);
-				}
-			}
-*/
-//				If this variable is copied, constrain srcSdd???
 		}
 		w = 0;
 		for (int v=0; v<rel_ll->r_k; v++) {
@@ -1481,13 +1319,8 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 			}
 		}
 
-	//	printf("  [Sdd rel add cpy] edge: %llu and %llu. ", sdd_model_count(srcSdd, sisyphus), sdd_model_count(dstSdd, sisyphus));
 		src_and_dst = sdd_conjoin(srcSdd, dstSdd, sisyphus);
-	//	printf("Ok. |.|=%llu. Add: ", sdd_model_count(src_and_dst, sisyphus));
-	//	rel->sdd = sdd_disjoin(rel->sdd, src_and_dst, sisyphus); // Replaced by sdd_set_rel_and_ref
-	//	SddNode* disjoin = sdd_disjoin(rel->sdd, src_and_dst, sisyphus);
 		rel_update_smart_temp = sdd_disjoin(rel_update_smart_temp, src_and_dst, sisyphus);
-	//	printf("Ok.\n"); //[Sdd rel add cpy] Now rel has %llu models.\n", sdd_model_count(rel->sdd, sisyphus));
 		break;
 	case 2: // left-to-right.
 		src_and_dst = sdd_manager_true(sisyphus);
@@ -1796,238 +1629,18 @@ static void rel_add_cpy(vrel_t rel, const int* src, const int* dst, const int* c
 		printf("Unfortunately feature vtree-increment=9 is not supported yet.\n");
 		break;
 	}
-//	SddModelCount mcRel = sdd_model_count(rel->sdd, sisyphus); // TODO diagnostic
-//	Printf(info, "[rel add cpy] Done. Now rel contains %llu transitions.\n", mcRel); //diagnostic
 	rel_increment_time += (double)(clock() - before);
 }
 
 static void rel_add_act(vrel_t rel, const int* src, const int* dst, const int* cpy, const int act) {
-//	Printf(info, "[Sdd rel add action] rel: %u  act=%i\n", rel->id, act);
 	rel_add_cpy(rel, src, dst, cpy);
 	dummy_int = act;
 }
 
 static void rel_add(vrel_t rel, const int* src, const int* dst) {
-//	Printf(info, "[Sdd rel add] rel: %u\n", rel->id);
 	rel_add_cpy(rel, src, dst, 0);
 }
 
-/*
-
-void sdd_mit_skip_false_prime(struct sdd_model_iterator* it) {
-	if (it->root != 0 && sdd_node_is_decision(it->root) && it->i < sdd_node_size(it->root)) {
-		SddNode* prime = sdd_node_elements(it->root)[2*(it->i)+1];
-		if (sdd_node_is_false(prime)) {
-			//printf("    [Sdd skip false] Skipping False prime.\n");
-			it->i++;
-		}
-	}
-}
-
-unsigned int vset_uses_var(vset_t set, SddLiteral var) {
-	if (var % 2 == 0) return 0;
-	vset_ll_t vset_ll = get_vset(set->id);
-	if (vset_ll-> k == -1) {
-		return 1;
-	}
-	unsigned int var_norm = (var - 1) / 2;
-	for (int i=0; i<vset_ll->k; i++) {
-		if (var_norm >= (unsigned int) xstatebits * vset_ll->proj[i] && var_norm < (unsigned int) xstatebits * (vset_ll->proj[i]+1)) {
-			return 1;
-		}
-	}
-	return 0;
-}
-
- Version 3.0
-
-void sdd_mit_init_prime(struct sdd_mit_master* mas, Vtree* tree) {
-	if (tree == 0 || sdd_vtree_is_leaf(tree)) return; // There is no prime to initialise
-	struct sdd_model_iterator* it = &(mas->nodes[sdd_vtree_position(tree)]);
-
-	Vtree* root_tree = (it->root == 0) ? 0 : sdd_vtree_of(it->root);
-	Vtree* right_tree = sdd_vtree_right(tree);
-	if (it->root == 0) {
-		//printf("  [mit init prime] root == 0.\n"); fflush(stdout);
-		sdd_get_iterator_rec(mas, 0, right_tree);
-	} else if (root_tree == tree) {
-		//printf("  [mit init prime] root normalised to this Vtree.\n"); fflush(stdout);
-		SddNode* prime = sdd_node_elements(it->root)[2*(it->i)+1];
-		if (prime == sdd_manager_true(sisyphus)) {
-			sdd_get_iterator_rec(mas, 0, right_tree);
-		}
-		else {
-			sdd_get_iterator_rec(mas, prime, right_tree);
-		} // TODO maybe pass True node as prime? Would be cleaner
-	} else if (sdd_vtree_is_sub(root_tree, right_tree)) {// Is the root normalised to the left tree?
-		//printf("  [mit init prime] root normalised to right Vtree.\n"); fflush(stdout);
-		sdd_get_iterator_rec(mas, it->root, right_tree);
-	} else {
-		//printf("  [mit init prime] root normalised to left, so passing null root to the right.\n");
-		sdd_get_iterator_rec(mas, 0, right_tree);
-	}
-}
-
- Version 3.0
-
-void sdd_mit_init_sub(struct sdd_mit_master* mas, Vtree* tree) {
-	if (tree == 0 || sdd_vtree_is_leaf(tree)) return; // There is no sub to initialise
-	struct sdd_model_iterator* it = &(mas->nodes[sdd_vtree_position(tree)]);
-	Vtree* root_tree = (it->root == 0) ? 0 : sdd_vtree_of(it->root);
-	Vtree* left_tree = sdd_vtree_left(tree);
-	if (it->root == 0) {
-		sdd_get_iterator_rec(mas, 0, left_tree);
-	} else if (root_tree == tree) {
-		sdd_get_iterator_rec(mas, sdd_node_elements(it->root)[2*(it->i)], left_tree);
-	} else if (sdd_vtree_is_sub(root_tree, left_tree)) {
-		sdd_get_iterator_rec(mas, it->root, left_tree);
-	} else {
-		sdd_get_iterator_rec(mas, 0, left_tree);
-	}
-}
-
- Version 3.0
-
-void sdd_get_iterator_rec(struct sdd_mit_master* mas, SddNode* root, Vtree* tree) {
-	struct sdd_model_iterator* it = &(mas->nodes[sdd_vtree_position(tree)]);
-	it->root = root;
-	it->i = 0;
-	it->finished = 0;
-	it->var_is_used = 0;
-	sdd_mit_skip_false_prime(it);
-
-	if (sdd_vtree_is_leaf(tree)) {
-		SddLiteral var = sdd_vtree_var(tree);
-		if (it->root != 0) {
-			it->i = sdd_node_literal(it->root) > 0 ? 1 : 0;
-			it->var_is_used = 1;
-		}
-		else {
-			it->var_is_used = vset_uses_var(mas->vset, var);
-		}
-		if (it->var_is_used) {
-			mas->e[(var-1)/2] = it->i;
-			//printf("    [get iterator]  e[%u] := %u\n", (var-1)/2, it->i);
-		}
-	}
-	else {
-		sdd_mit_init_prime(mas, tree);
-		sdd_mit_init_sub(mas, tree);
-	}
-}
-
-struct sdd_mit_master sdd_get_iterator(vset_t set) {
-	struct sdd_mit_master mas;
-	mas.vset = set;
-	mas. e = (int*) malloc(sizeof(int) * set->dom->totalbits);
-	for (int i=0; i<set->dom->totalbits; i++) {
-		mas.e[i] = 0;
-	}
-	mas.finished = 0;
-	mas.nodes = (struct sdd_model_iterator*) malloc(sizeof(struct sdd_model_iterator) * 2*sdd_manager_var_count(sisyphus));
-	sdd_get_iterator_rec(&mas, set->sdd, sdd_manager_vtree(sisyphus));
-	return mas;
-}
-
- Version 3.0
-
-void sdd_mit_free(struct sdd_mit_master mas) {
-	free(mas.e);
-	free(mas.nodes);
-}
-
- Version 3.0 Next model
- * Algorithm description:
-	 * In case of non-leaf:
-	 * Try to get another prime model
-	 *   If that succeeds, exit.
-	 * Otherwise, try to get another sub model
-	 *   If that succeeds, reset the prime and exit.
-	 *   Otherwise, go to the next element of this decision node, it->i++
-	 *   If prime == False, then go to the next element again, it->i++
-	 *   If this element exists, then
-	 *     Set the sub, prime accordingly, again.
-	 *   Otherwise, indicate it->finished = 1 that there are no more models here.
-
-void sdd_next_model_rec(struct sdd_mit_master* mas, Vtree* tree) {
-	SddLiteral treeid = sdd_vtree_position(tree);
-	struct sdd_model_iterator* it = &(mas->nodes[treeid]);
-	if (it->finished == 1) return;
-	if (sdd_vtree_is_leaf(tree)) {
-		SddLiteral var_sdd = sdd_vtree_var(tree);
-		SddLiteral var = (var_sdd - 1) / 2;
-		if (it->root != 0) {
-			//printf("  [Sdd next model]  Leaf (var %li) is fixed\n", var);
-			it->finished = 1;
-		}
-		else if (var_sdd % 2 == 0) {
-			//printf("  [Sdd next model]  Leaf var %li prime\n", var);
-			it->finished = 1;
-		}
-		else if (it->var_is_used && it->i == 0) {
-			//printf("  [Sdd next model]  Leaf;  e[%lu] := 1\n", var); fflush(stdout);
-			it->i++;
-			mas->e[var] = 1;
-		}
-		else {
-			//printf("  [Sdd next model]  Leaf (var %li) finished\n", sdd_vtree_var(tree));fflush(stdout);
-			it->finished = 1;
-		}
-		return;
-	}
-
-	SddLiteral tree_hi = vtree_highest_var(tree);
-	SddLiteral tree_lo = vtree_lowest_var(tree);
-	if (it->root != 0 && sdd_node_is_decision(it->root) && sdd_vtree_of(it->root) == tree) {
-		//printf("  [Sdd next model] Node %li|%li  :  %u / %u\n", tree_lo, tree_hi, it->i, sdd_node_size(it->root));
-	}
-	else {
-		//printf("  [Sdd next model] Node %li|%li\n", tree_lo, tree_hi);
-	}
-
-	sdd_next_model_rec(mas, sdd_vtree_right(tree));
-	SddLiteral primeid = sdd_vtree_position(sdd_vtree_right(tree));
-	if (mas->nodes[primeid].finished == 1) {
-		//printf("  [Sdd next model]  Node %li|%li's prime is finished. Trying next sub model.\n", tree_lo, tree_hi);
-		SddLiteral subid   = sdd_vtree_position(sdd_vtree_left(tree));
-		sdd_next_model_rec(mas, sdd_vtree_left(tree));
-		if (mas->nodes[subid].finished == 0) {
-			//printf("  [Sdd next model]  Node %li|%li's sub worked. restarting prime.\n", tree_lo, tree_hi); fflush(stdout);
-//			sdd_model_restart(mas, sdd_vtree_right(tree));
-			sdd_get_iterator_rec(mas, mas->nodes[primeid].root, sdd_vtree_right(tree));
-		}
-		else if (it->root != 0 && sdd_vtree_of(it->root) == tree) {
-			it->i++;
-			sdd_mit_skip_false_prime(it);
-			//printf("  [Sdd next model]  Node %li|%li's sub oom. Starting next sub: %u / %u.\n", tree_lo, tree_hi, it->i, sdd_node_size(it->root)); fflush(stdout);
-			if (it->i < sdd_node_size(it->root)) {
-				//printf("  [Sdd next model]  Node %li|%li Moved to next element.\n", tree_lo, tree_hi); fflush(stdout);
-				sdd_mit_init_prime(mas, tree);
-				//printf("  [Sdd next model]  Node %li|%li Initialised prime.\n", tree_lo, tree_hi); fflush(stdout);
-				sdd_mit_init_sub(mas, tree);
-				//printf("  [Sdd next model]  Node %li|%li Initialised sub.\n", tree_lo, tree_hi); fflush(stdout);
-			}
-			else {
-				//printf("  [Sdd next model]  Node %li|%li's sub oom. That was the last sub. Finished.\n", tree_lo, tree_hi); fflush(stdout);
-				it->finished = 1;
-			}
-		}
-		else {
-			//printf("  [Sdd next model]  Node %li|%li is not decision, and oom. Finished.\n", tree_lo, tree_hi);
-			it->finished = 1;
-		}
-	}
-}
-
- Version 3.0
-
-void sdd_next_model(struct sdd_mit_master* mas) {
-	clock_t before = clock();
-	sdd_next_model_rec(mas, sdd_manager_vtree(sisyphus));
-	mas->finished = mas->nodes[sdd_vtree_position(sdd_manager_vtree(sisyphus))].finished;
-	sdd_enumerate_time += (double)(clock() - before);
-}
-*/
 
 // A compact SDD set enumerator
 void small_enum(vset_t src) {
@@ -2075,33 +1688,24 @@ void small_enum(vset_t src) {
  */
 static void rel_update(vrel_t dst, vset_t src, vrel_update_cb cb, void* context) {
 	static unsigned int ncalls = 0; ncalls++;
-//	clock_t before_debug = clock();
-//	SddModelCount src_mc = set_count_exact(src);
-//	debug_time += (double)(clock() - before_debug);
-//	printf("[Sdd rel update %u] src = set %u (# = %llu), k=%i rel=%u\n", ncalls, src->id, src_mc, src->k, dst->id);	fflush(stdout);
-//	printf("[Sdd rel update %u] src = set %u, k=%i rel=%u\n", ncalls, src->id, src->k, dst->id);	fflush(stdout);
-//	vrel_exposition(dst);
 	if (sdd_node_is_false(src->sdd)) {
 //		Printf(info, "  [Sdd rel update] Source has no models. Abort.\n");
 		return;
 	}
 	if (dst != 0 && dst->sdd == 0) {
-		Printf(info, "[rel update] ERROR    dst->sdd == 0! :-( &dst == %p\n", dst->sdd);
-		dst->sdd = sdd_manager_false(sisyphus); // This is a dirty quick fix. Why is sdd == 0? Fix that
+		Warning(info, "Error in SDD rel_update. dst->sdd == 0. &dst == %p\n", dst->sdd);
+		dst->sdd = sdd_manager_false(sisyphus);
 	}
 	else if (dst == 0) {
 		Printf(info, "[rel update] ERROR    dst == 0! :-(\n");
 	}
-//	Printf(info, "  [rel update] set %u = ", src->id); small_enum(src); //diagnostic
-//	Printf(info, "\n");
 	vrel_ll_t rel_ll = get_vrel(dst->id);
 	SddNode* root = src->sdd;
-	// $$> Static allocation update
+	// Static allocation
 	static int* e = 0;
 	if (e == 0) {
 		e = malloc(sizeof(int) * dst->dom->vectorsize);
 	}
-//	int* e = malloc(sizeof(int) * rel_ll->r_k);
 	if (vtree_increment_config == 6 || vtree_increment_config == 7 || vtree_increment_config == 8) {
 		for (unsigned int i=0; i<rel_update_smart_cache_size; i++) {
 			rel_update_smart_cache[i] = sdd_manager_false(sisyphus);
@@ -2111,20 +1715,12 @@ static void rel_update(vrel_t dst, vset_t src, vrel_update_cb cb, void* context)
 	//     Call the callback to find the new states
 	//     Add the new states to dst
 	if (sdd_node_is_decision(root)) {
-		//printf("  [rel update] Node is decision.\n");
+		//printf("  [rel update] Node is decision node.\n");
 		clock_t before = clock();
 		int d;
 		rel_update_smart_temp = sdd_manager_false(sisyphus);
 		struct sdd_mit_master mas;
 		for (mas = sdd_get_iterator(src); mas.finished == 0; sdd_next_model(&mas)) {
-/*
-			printf("  [rel update] Another model: ");
-			for (int i=0; i<src->dom->vectorsize * xstatebits; i++) {
-				if (i % 16 == 0) printf(" ");
-				printf("%u", it->e[i] ? 1 : 0);
-			}
-			printf("\n");
-*/
 			// Refactor mas.e to a bit-array
 			for (int i=0; i<rel_ll->r_k; i++) {
 				e[i] = 0; // TODO put this in the next loop
@@ -2136,13 +1732,6 @@ static void rel_update(vrel_t dst, vset_t src, vrel_update_cb cb, void* context)
 					e[i] |= d;
 				}
 			}
-/*
-			printf("  [rel update] e = ");
-			for (int i=0; i<rel_ll->r_k; i++) {
-				printf(" %i", e[i]);
-			}
-			printf("\n");
-*/
 			nNextState_cb++;
 			clock_before_nscb = clock();
 			cb(dst, context, e);
@@ -2191,19 +1780,17 @@ static void rel_update(vrel_t dst, vset_t src, vrel_update_cb cb, void* context)
 			rel_update_time += (double)(clock() - before);
 		}
 //		printf("  [rel update] End of models.\n");
-		//sdd_mit_free(it); // TODO uncomment this to free the data structure
 	}
 	else if (sdd_node_is_false(root)) {
-		printf("  [rel update] Relation is False.\n");
+		Warning(info, "Unexpected event in SDD rel update. Relation is False.\n");
 		return;
 	}
 	else if (sdd_node_is_true(root)) {
-		printf("  [rel update] Rel is True.\n");
-		return; // Lots of satisfying assignments
+		Warning(info, "Unexpected event in SDD rel update. Relation is True.\n");
+		return;
 	}
 	else {
-		printf("  [rel update] Node is literal. Skipping.\n");
-		// Node is a literal. Let's not.
+		Warning(info, "Unexpected event in SDD rel update. Node is literal. Skipping.\n");
 	}
 
 }
@@ -2225,8 +1812,7 @@ static void set_least_fixpoint_par(vset_t dst, vset_t src, vrel_t _rels[], int r
 }
 
 static void set_reorder() {
-//	Warning(info, "set_reorder: Not implemented.\n");
-	// Nope
+	Warning(info, "SDD set_reorder: Not implemented.\n");
 }
 
 /* Indicates that our package distinguishes read operations from write operations
@@ -2286,27 +1872,12 @@ static void dom_set_function_pointers(vdom_t dom) {
 	dom->shared.separates_rw = separates_rw;
 }
 
-// initialise sisyphus Sdd Manager
 void ltsmin_initialise_sdd() {
-	// Number of variables needed in Manager:
-	// 2                 * vectorsize            * xstatebits
-	// unprimed+primed     number of integer       bits per integer
-	// Initialising sisyphus is now done in sdd_initialise_given_rels()
-//	Vtree* balanced = sdd_vtree_new(2*vectorsize * xstatebits, "balanced");
-//	sisyphus = sdd_manager_new(balanced);
+	// Initialising sisyphus is done in sdd_initialise_given_rels()
 	sdd_exploration_start = clock();
 	if (vtree_increment_config == 6 || vtree_increment_config == 7 || vtree_increment_config == 8) {
 		rel_update_smart_cache = malloc(sizeof(SddNode*) * rel_update_smart_cache_size);
 	}
-/*
-	if (sdd_greeting_opt) {
-		printf("Friendly greeting to you, SDD user! May succinct represenations be with you.\n");
-	}
-	else {
-		printf("No greeting :-(\n");
-	}
-*/
-//	sisyphus = sdd_manager_create(2 * vectorsize * xstatebits, 0);
 }
 
 vdom_t dom_create(int vectorsize, int* _statebits, int actionbits) {
@@ -2349,7 +1920,6 @@ vdom_t dom_create(int vectorsize, int* _statebits, int actionbits) {
 }
 
 vdom_t vdom_create_sdd(int n) {
-//	printf("[vdom create sdd]  Creating domain! n = %i.\n", n);
 	int _statebits[n];
 	for (int i=0; i<n; i++) {
 		_statebits[i] = xstatebits;

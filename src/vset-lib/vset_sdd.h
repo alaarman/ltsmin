@@ -2,7 +2,7 @@
  * vset_sdd.h
  *
  *  Created on: Jun 20, 2019
- *      Author: lieuwe
+ *      Author: Lieuwe Vinkhuijzen <l.t.vinkhuijzen@liacs.leidenuniv.nl
  */
 
 #ifndef SRC_VSET_LIB_VSET_SDD_H_
@@ -12,13 +12,7 @@
 #include <vset-lib/vdom_object.h>
 #include <vset-lib/vtree_utils.h>
 
-//extern "C" {
 #include "sddapi.h"
-//}
-
-/* Bookkeep the variables that the SDD uses
- *
- */
 
 
 struct vector_domain
