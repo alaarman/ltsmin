@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <unistd.h>
 
+#include <hre/config.h>
 #ifdef LTSMIN_CONFIG_INCLUDED
 #include <util-lib/chunk_support.h>
 #else
