@@ -141,6 +141,7 @@ More manpages can be found at [here](assets/man/).
 
  - GNU/Linux (tested on Arch Linux, Ubuntu, Debian,
     OpenSuSE 11.2 and Red Hat Enterprise Linux 6)
+ - MacOS X, version 10.11.3 "Big Sur"
  - MacOS X, version 10.10 "Yosemite"
  - MacOS X, version 10.7 "Lion"
  - MacOS X, version 10.6 "Snow Leopard" (no multi-core muCRL/mCRL2)
@@ -174,7 +175,7 @@ If you are building a Windows target with MinGW you need to pass additional vari
 1. You need to set the correct host triplet: `--host=--host=x86_64-w64-mingw32`.
 1. You need to add additional linker flags: `LDFLAGS='-static-libgcc -static-libstdc++ -Wl,-Bstatic,--whole-archive -Wl,-lwinpthread -L/path/to/libmman.a -lmman -Wl,--no-whole-archive'`.
 
-So the whole commanline becomes:
+So the whole commandline becomes:
 
     $ ./configure CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++-posix --host=x86_64-w64-mingw32 LDFLAGS='-static-libgcc -static-libstdc++ -Wl,-Bstatic,--whole-archive -Wl,-lwinpthread -L/path/to/libmman.a -lmman -Wl,--no-whole-archive' PKG_CONFIG_PATH=/path/to/Windows/packages/lib/pkgconfig  --disable-dependency-tracking --prefix /path/ 
 
@@ -495,16 +496,16 @@ of BuDDy.
 
 To use SDDs for symbolic state storage, the simplest way is as follows.
 
-1. Download SDD from <https://http://reasoning.cs.ucla.edu/sdd/> (version 2.0)
+1. Download SDD from <http://reasoning.cs.ucla.edu/sdd/> (version 2.0)
 2. Build the SDD package. This produces the file `/sdd/build/libsdd.a`
 3. Move or copy the file `libsdd.a` to `/usr/local/lib/libsdd.a`
 4. Move or copy the file `sddapi.h` to `/usr/local/include/sddapi.h`
 
 Alternatively, the files `libsdd.a` and `sddapi.h` may be put in a different directory dir,
 so long as `dir/lib/` contains `libsdd.a` and `dir/include` contains `sddapi.h`.
-In this case, add the option --with_libsdd=/path/to/dir to the configure call, e.g.,
+In this case, add the option --with-libsdd=/path/to/dir to the configure call, e.g.,
 
-    ./configure --with_libsdd=/path/to/dir
+    ./configure --with-libsdd=/path/to/dir
 
 ## Building from a Git Repository
 
