@@ -38,7 +38,6 @@ int vset_count_dbl(vset_t set, long* nodes, long double* elements);
 int vset_count_ldbl(vset_t set, long* nodes, long double* elements);
 
 vset_count_t vset_count_fn = &vset_count_dbl;
-
 vset_next_t vset_next_fn = vset_next;
 
 int
@@ -59,7 +58,6 @@ vset_count_dbl(vset_t set, long* nodes, long double* elements)
     }
     return DBL_DIG;
 }
-
 int
 vset_count_ldbl(vset_t set, long* nodes, long double* elements)
 {
@@ -82,7 +80,13 @@ typedef struct group_context {
 
 
 static void
-init_rels (model_t reorder, model_t orig)
+init_rels_bdd (model_t reorder, model_t orig)
+{
+
+}
+
+static void
+init_rels_ldd (model_t reorder, model_t orig)
 {
     pn_context_t *pn = GBgetContext(orig);
     size_t ntrans = pn->num_transitions;
@@ -97,9 +101,6 @@ init_rels (model_t reorder, model_t orig)
     int      copy[nplace * 2];
 
     int NVAL = 1<<7;           //nr of values to consider (max tokens)
-    int MAXT = 10;
-    MDD Temp[MAXT];
-    for (int i = 0; i < MAXT; i++) lddmc_protect(&Temp[i]);
     MDD Trans = lddmc_true;
     lddmc_protect(&Trans);
     MDD Rel = lddmc_false;
@@ -156,7 +157,6 @@ init_rels (model_t reorder, model_t orig)
         ((uint64_t *)group_next[g])[3] = Trans;  // please God, forgive me.
     }
 
-    for (int i = 0; i < MAXT; i++) lddmc_unprotect(&Temp[i]);
     lddmc_unprotect(&Trans);
     lddmc_unprotect(&Rel);
 }
@@ -275,13 +275,6 @@ VOID_TASK_1(init_hre, hre_context_t, context)
     }
 }
 
-//int actual_main(int argc, char *argv[]){
-//    HREinitBegin(argv[0]);
-//    HREaddOptions(options, "Tool for genering transition relations for petrinets."
-//                           "\n\nOptions");
-//    //lts_lib_setup();
-//    HREinitStart(&argc,&argv,1,-1,files,"<arguments> <file>");
-
 VOID_TASK_1(actual_main, void*, arg)
 {
     int argc = ((struct args_t*)arg)->argc;
@@ -317,7 +310,6 @@ VOID_TASK_1(actual_main, void*, arg)
     }
     HREassert(model != model1);
 
-
     HREbarrier(HREglobal());
     if (HREme(HREglobal())==0 && log_active(infoLong) && !no_matrix) {
         fprintf(stderr, "Dependency Matrix:\n");
@@ -342,7 +334,19 @@ VOID_TASK_1(actual_main, void*, arg)
 
     lace_resume();
 
-    init_domain(vset_default_domain);
+
+    char *ext = files[1] + strlen(files[1]) - 4;
+    if (0 == strncmp(".ldd", ext, 4)) {
+        init_domain(VSET_LDDmc);
+        init_rels_ldd (model, model1);
+    } else if (0 == strncmp(".bdd", ext, 4)) {
+        init_domain(VSET_Sylvan);
+        init_rels_bdd (model, model1);
+    } else {
+        Print1(lerror, "Use .ldd or .bdd file extension for write file.");
+        HREabort(-1);
+    }
+
 
     visited = vset_create(domain, -1, NULL);
     initial = vset_create(domain, -1, NULL);
@@ -351,9 +355,6 @@ VOID_TASK_1(actual_main, void*, arg)
     vset_add(initial, src);
     Print(infoShort, "got initial state");
 
-    init_rels (model, model1);
-
-    HREassert(0 == strncmp(".ldd", files[1] + strlen(files[1]) - 4, 4), "Use .ldd file to write to.");
     do_dd_output(files[1]);
 
     HREexit(EXIT_SUCCESS);
