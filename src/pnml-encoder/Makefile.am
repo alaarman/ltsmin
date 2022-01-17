@@ -32,6 +32,8 @@ libpins2lts_sym_la_SOURCES  += ../pins2lts-sym/alg/reach.c ../pins2lts-sym/alg/r
 libpins2lts_sym_la_SOURCES  += ../pins2lts-sym/alg/sat.c ../pins2lts-sym/alg/sat.h
 libpins2lts_sym_la_SOURCES  += ../pins2lts-sym/aux/output.c ../pins2lts-sym/aux/output.h
 libpins2lts_sym_la_SOURCES  += ../pins2lts-sym/aux/prop.c ../pins2lts-sym/aux/prop.h
+#libpins2lts_sym_la_SOURCES  += bitvec.cpp bitvec.h
+#libpins2lts_sym_la_SOURCES  += bvec_sylvan.cpp bvec_sylvan.h
 libpins2lts_sym_la_CPPFLAGS = $(SYM_CPP_FLAGS)
 libpins2lts_sym_la_CFLAGS   = $(SYM_C_FLAGS)
 libpins2lts_sym_la_LDFLAGS  = $(SYM_LD_FLAGS)
@@ -41,10 +43,11 @@ libpins2lts_sym_la_LDFLAGS  = $(SYM_LD_FLAGS)
 bin_PROGRAMS  = pnml-encode
 
 # pnml-encode
-pnml_encode_SOURCES   = pnml-encode.c ../pins2lts-sym/aux/options.c 
+pnml_encode_SOURCES   = pnml-encode.c ../pins2lts-sym/aux/options.c  bitvec.cpp bitvec.h bvec_sylvan.cpp bvec_sylvan.h
 pnml_encode_SOURCES  += ../pins-lib/modules/pnml-pins.c ../pins-lib/modules/pnml-pins.h
 pnml_encode_LDADD     = $(PNML_LIBS) $(LIBZZZ) ../andl-lib/libandl.la
 pnml_encode_CPPFLAGS  = -DPNML $(SYM_CPP_FLAGS)
+pnml_encode_CXXFLAGS  = -std=c++11
 pnml_encode_LDFLAGS   = $(SYM_LD_FLAGS)
 pnml_encode_CFLAGS    = $(SYM_C_FLAGS) $(PNML_CFLAGS)
 nodist_EXTRA_pnml_encode_SOURCES = automake-force-linker.cxx # req. by vset
