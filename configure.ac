@@ -534,6 +534,7 @@ AC_CONFIG_FILES([
        src/vset-lib/Makefile
        src/spg-lib/Makefile
        src/gcf-tool/Makefile
+       src/pnml-encoder/Makefile
        src/ldd2bdd/Makefile
        src/ltsmin-printtrace/Makefile
        src/ltsmin-compare/Makefile

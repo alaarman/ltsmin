@@ -94,6 +94,8 @@ endif
 SUBDIRS += pins2lts-mc
 SUBDIRS += pins2lts-seq
 
+SUBDIRS += pnml-encoder
+
 SUBDIRS += scripts
 
 SUBDIRS += tests
