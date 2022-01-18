@@ -43,7 +43,7 @@ libpins2lts_sym_la_LDFLAGS  = $(SYM_LD_FLAGS)
 bin_PROGRAMS  = pnml-encode
 
 # pnml-encode
-pnml_encode_SOURCES   = pnml-encode.c ../pins2lts-sym/aux/options.c  bitvec.cpp bitvec.h bvec_sylvan.cpp bvec_sylvan.h
+pnml_encode_SOURCES   = pnml-encode.c rel-bdd.cpp rel-bdd.h ../pins2lts-sym/aux/options.c  bitvec.cpp bitvec.h bvec_sylvan.cpp bvec_sylvan.h
 pnml_encode_SOURCES  += ../pins-lib/modules/pnml-pins.c ../pins-lib/modules/pnml-pins.h
 pnml_encode_LDADD     = $(PNML_LIBS) $(LIBZZZ) ../andl-lib/libandl.la
 pnml_encode_CPPFLAGS  = -DPNML $(SYM_CPP_FLAGS)

@@ -3,14 +3,13 @@
 
 #include <assert.h>
 #include <ctype.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
-#include <libxml/parser.h>
-#include <libxml/tree.h>
 #include <dm/bitvector.h>
 #include <dm/dm.h>
 #include <hre/stringindex.h>
@@ -31,6 +30,8 @@
 #include <sylvan.h>
 #include <sylvan_int.h>
 #include <sylvan_ldd.h>
+
+#include <rel-bdd.h>
 
 static char            *files[2];
 
@@ -77,13 +78,6 @@ typedef struct group_context {
     int               **group_cpy;
     int                 group;
 }                  *group_context_t;
-
-
-static void
-init_rels_bdd (model_t reorder, model_t orig)
-{
-
-}
 
 static void
 init_rels_ldd (model_t reorder, model_t orig)
@@ -341,7 +335,16 @@ VOID_TASK_1(actual_main, void*, arg)
         init_rels_ldd (model, model1);
     } else if (0 == strncmp(".bdd", ext, 4)) {
         init_domain(VSET_Sylvan);
-        init_rels_bdd (model, model1);
+
+
+        int a[N];
+        memset(a, 0, sizeof(int[N]));
+        vset_t temp = vset_create(domain, 1, a);
+        vset_add(temp, a);
+        long int nodes;
+        vset_count(temp, &nodes, NULL);
+
+        init_rels_bdd (model, model1, nodes - 1);
     } else {
         Print1(lerror, "Use .ldd or .bdd file extension for write file.");
         HREabort(-1);
