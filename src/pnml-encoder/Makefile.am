@@ -47,7 +47,7 @@ pnml_encode_SOURCES   = pnml-encode.c rel-bdd.cpp rel-bdd.h ../pins2lts-sym/aux/
 pnml_encode_SOURCES  += ../pins-lib/modules/pnml-pins.c ../pins-lib/modules/pnml-pins.h
 pnml_encode_LDADD     = $(PNML_LIBS) $(LIBZZZ) ../andl-lib/libandl.la
 pnml_encode_CPPFLAGS  = -DPNML $(SYM_CPP_FLAGS)
-pnml_encode_CXXFLAGS  = -std=c++11
+pnml_encode_CXXFLAGS  = -std=gnu++11
 pnml_encode_LDFLAGS   = $(SYM_LD_FLAGS)
 pnml_encode_CFLAGS    = $(SYM_C_FLAGS) $(PNML_CFLAGS)
 nodist_EXTRA_pnml_encode_SOURCES = automake-force-linker.cxx # req. by vset
