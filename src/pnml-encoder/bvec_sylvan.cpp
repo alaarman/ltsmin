@@ -12,12 +12,12 @@ namespace sylvan {
 		m_bitvec.reserve(bitnum);
 		size_t val = v;
         for (size_t i = 0U; i < bitnum; ++i) {
-            if (val & 1U) {
+            int o = bitnum - i - 1;
+            if (val & 1ULL<<o) {
                 m_bitvec.push_back(Bdd::bddOne());
             } else {
                 m_bitvec.push_back(Bdd::bddZero());
             }
-            val >>= 1U;
         }
 	}
 
@@ -209,15 +209,16 @@ namespace sylvan {
             throw std::logic_error("bitnum of input bitvectors is not equal");
         }
 
-        reserve(res, left.bitnum());
+        res.m_bitvec.resize(left.bitnum());
 
         for (size_t i = 0U; i < left.bitnum(); ++i) {
+            int o =  left.bitnum() - i - 1;
 
             /* bitvec[i] = l[i] ^ r[i] ^ c; */
-            res.m_bitvec.push_back((left[i] ^ right[i]) ^ comp);
+            res.m_bitvec.at(o) = ((left[o] ^ right[o]) ^ comp);
 
             /* c = (l[i] & r[i]) | (c & (l[i] | r[i])); */
-            comp = (left[i] & right[i]) | (comp & (left[i] | right[i]));
+            comp = (left[o] & right[o]) | (comp & (left[o] | right[o]));
         }
         *carry |= comp;
         return res;
@@ -230,7 +231,7 @@ namespace sylvan {
     }
 
     Bvec
-    Bvec::bvec_sub(const Bvec& left, const Bvec& right) {
+    Bvec::bvec_sub(Bdd *carry, const Bvec& left, const Bvec& right) {
         LACE_ME;
         Bvec res;
         Bdd comp = Bdd::bddZero();
@@ -243,17 +244,25 @@ namespace sylvan {
             throw std::logic_error("bitnum of input bitvectors is not equal");
         }
 
-        reserve(res, left.bitnum());
+        res.m_bitvec.resize(left.bitnum());
 
         for (size_t i = 0U; i < left.bitnum(); ++i) {
+            int o =  left.bitnum() - i - 1;
 
             /* bitvec[n] = l[n] ^ r[n] ^ comp; */
-            res.m_bitvec.push_back((left[i] ^ right[i]) ^ comp);
+            res.m_bitvec.at(o) = ((left[o] ^ right[o]) ^ comp);
 
             /* comp = (l[n] & r[n] & comp) | (!l[n] & (r[n] | comp)); */
-            comp = (left[i] & right[i] & comp) | (~left[i] & (right[i] | comp));
+            comp = (left[o] & right[o] & comp) | (~left[o] & (right[o] | comp));
         }
+        *carry |= comp;
         return res;
+    }
+
+    Bvec
+    Bvec::bvec_sub(const Bvec& left, const Bvec& right) {
+        Bdd comp;
+        return bvec_sub(&comp, left, right);
     }
 
     Bvec

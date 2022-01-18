@@ -99,6 +99,9 @@ public:
     bvec_add(const Bvec& left, const Bvec& right);
 
     static Bvec
+    bvec_sub(Bdd *comp, const Bvec& left, const Bvec& right);
+
+    static Bvec
     bvec_sub(const Bvec& left, const Bvec& right);
 
     Bvec
