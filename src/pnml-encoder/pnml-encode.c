@@ -83,7 +83,7 @@ static void
 init_rels_ldd (model_t reorder, model_t orig)
 {
     pn_context_t *pn = GBgetContext(orig);
-    size_t ntrans = pn->num_transitions;
+//    size_t ntrans = pn->num_transitions;
     size_t nplace = SIgetCount(pn->place_names);
     //HREassert(ntrans == nGrps);
     group_context_t rg = GBgetContext(reorder);
@@ -97,8 +97,10 @@ init_rels_ldd (model_t reorder, model_t orig)
     int NVAL = 1<<7;           //nr of values to consider (max tokens)
     MDD Trans = lddmc_true;
     lddmc_protect(&Trans);
-    MDD Rel = lddmc_false;
-    lddmc_protect(&Rel);
+    MDD Vis = lddmc_false;
+    lddmc_protect(&Vis);
+    MDD Guard = lddmc_false;
+    lddmc_protect(&Guard);
 
     // Loop over transitions
     for (int g = 0; g < nGrps; g++) {
@@ -120,6 +122,12 @@ init_rels_ldd (model_t reorder, model_t orig)
                     case ARC_OUT:  inout[ARC_OUT][place] += arc->num; break;
                     case ARC_LAST: break;
                 }
+                HREassert(ci_find(l_projs[g], place) != -1);
+            }
+
+            Guard = lddmc_false;
+            for (int p = 0; p < N; p++) {
+//                lddmc_
             }
 
             for (int v = 0; v < NVAL; v++) {
@@ -127,20 +135,20 @@ init_rels_ldd (model_t reorder, model_t orig)
                 for (int *p = ci_begin(l_projs[g]); p != ci_end(l_projs[g]); p++) {   // produced from reorder layer!
                     int in  = inout[ARC_IN ][*p];
                     int out = inout[ARC_OUT][*p];
-                    if (in == 0 && out == 0) {
-                        values[iv  ] = 0;
-                        copy  [iv++] = 1;
-                    } else if (in == out) {
-                        values[iv  ] = v + in;  // min read (guard)
-                        copy  [iv++] = 0;
-                        values[iv  ] = 0;
-                        copy  [iv++] = 1;
-                    } else {
+//                    if (in == 0 && out == 0) {
+//                        values[iv  ] = 0;
+//                        copy  [iv++] = 1;
+//                    } else if (in == out) {
+//                        values[iv  ] = v + in;  // min read (guard)
+//                        copy  [iv++] = 0;
+//                        values[iv  ] = 0;
+//                        copy  [iv++] = 1;
+//                    } else {
                         values[iv  ] = v + in;  // min read (guard)
                         copy  [iv++] = 0;
                         values[iv  ] = v + out;
                         copy  [iv++] = 0;
-                    }
+//                    }
                 }
                 Trans = lddmc_union_cube_copy(Trans, values, copy, iv);
             }
@@ -152,9 +160,8 @@ init_rels_ldd (model_t reorder, model_t orig)
     }
 
     lddmc_unprotect(&Trans);
-    lddmc_unprotect(&Rel);
+    lddmc_unprotect(&Vis);
 }
-
 
 /**
  *   Setup of vsets, copied from pins2lts-sym
@@ -208,7 +215,7 @@ init_domain(vset_implementation_t impl)
 
         if (HREme(HREglobal())==0)
         {
-            if (vdom_separates_rw(domain)) {
+            if (0) {//vdom_separates_rw(domain)) {
                 group_next[i] = vrel_create_rw (domain, r_projs[i]->count, r_projs[i]->data, w_projs[i]->count, w_projs[i]->data);
             } else {
                 group_next[i] = vrel_create (domain, r_projs[i]->count, r_projs[i]->data);
@@ -249,6 +256,40 @@ init_domain(vset_implementation_t impl)
     l_projs = (ci_list **) dm_rows_to_idx_table (GBgetDMInfo(model));
 }
 
+static void enum_edges(void *context, int *src)
+{
+    for (int i = 0; i < N; i++) {
+        Printf1(info, "%2d, ", src[i] );
+    }
+    Printf1(info,  "\n");
+}
+
+
+typedef struct ctx_s {
+    model_t model;
+    int group;
+    vset_t set;
+    int *src;
+} ctx_t;
+
+void next_states(void*context,transition_info_t*transition_info,int*dst,int*cpy)
+{
+    ctx_t *ctx = (ctx_t *) context;
+    if (!vset_member(ctx->set, dst)) {
+        enum_edges(NULL, ctx->src);
+        enum_edges(NULL, dst);
+        Printf1(info,  "(%d)\n", ctx->group);
+        vset_enum(ctx->set, enum_edges, NULL);
+        exit(1);
+    }
+}
+
+static void test_edges(void *context, int *src)
+{
+    ctx_t *ctx = (ctx_t *) context;
+    ctx->src = src;
+    GBgetTransitionsLong(ctx->model, ctx->group, src, next_states, ctx);
+}
 
 /**
  *   HRE loading stuff
@@ -279,6 +320,15 @@ VOID_TASK_1(actual_main, void*, arg)
     HREaddOptions(options,"Tool for genering transition relations for petrinets.\n\nOptions");
     //lts_lib_setup(); // add options for LTS library
     HREinitStart(&argc,&argv,2,2,files,"<arguments> <file>");
+    char *ext = files[1] + strlen(files[1]) - 4;
+    if (0 == strncmp(".ldd", ext, 4)) {
+        vset_default_domain = VSET_LDDmc;
+    } else if (0 == strncmp(".bdd", ext, 4)) {
+        vset_default_domain = VSET_Sylvan;
+    } else {
+        Print1(lerror, "Use .ldd or .bdd file extension for write file.");
+        HREabort(-1);
+    }
 
     /* initialize HRE on other workers */
     init_hre(HREglobal());
@@ -293,10 +343,11 @@ VOID_TASK_1(actual_main, void*, arg)
     GBloadFile (model, files[0], &model);
 
     // Fake reordering, if none is supplied (so we can always assume there is a reordering wrapper)
+    int *order;
     if (model == model1) {
         N = lts_type_get_state_length(GBgetLTStype(model));
         nGrps = dm_nrows(GBgetDMInfo(model));
-        int *order = RTmalloc(sizeof(int[max(N,nGrps)]));
+        order = RTmalloc(sizeof(int[max(N,nGrps)]));
         for(int i = 0; i < max(N,nGrps); i++) order[i] = i;
         GBsetVarPerm(model, order);
         GBsetGroupPerm(model, order);
@@ -328,35 +379,65 @@ VOID_TASK_1(actual_main, void*, arg)
 
     lace_resume();
 
-
-    char *ext = files[1] + strlen(files[1]) - 4;
-    if (0 == strncmp(".ldd", ext, 4)) {
-        init_domain(VSET_LDDmc);
-        init_rels_ldd (model, model1);
-    } else if (0 == strncmp(".bdd", ext, 4)) {
-        init_domain(VSET_Sylvan);
-
-
-        int a[N];
-        memset(a, 0, sizeof(int[N]));
-        vset_t temp = vset_create(domain, 1, a);
-        vset_add(temp, a);
-        long int nodes;
-        vset_count(temp, &nodes, NULL);
-
-        init_rels_bdd (model, model1, nodes - 1);
-    } else {
-        Print1(lerror, "Use .ldd or .bdd file extension for write file.");
-        HREabort(-1);
-    }
-
+    init_domain(vset_default_domain);
 
     visited = vset_create(domain, -1, NULL);
     initial = vset_create(domain, -1, NULL);
     int src[N];
+    long int nodes;
+    double states;
     GBgetInitialState(model, src);
     vset_add(initial, src);
-    Print(infoShort, "got initial state");
+    vset_count(initial, &nodes, &states);
+    Print(infoShort, "DD for initial %.0f states and %lu nodes", states, nodes);
+
+
+    switch (vset_default_domain) {
+    case VSET_LDDmc:
+        init_rels_ldd (model, model1);
+        break;
+    case VSET_Sylvan: {
+        int a[N];
+        memset(a, 0, sizeof(int[N]));
+        vset_t temp = vset_create(domain, 1, a);
+        vset_add(temp, a);
+        vset_count(temp, &nodes, NULL);
+        Print1(info, "BITS PER INT: %d", nodes -1);
+
+        init_rels_bdd (model, model1, nodes - 1);
+        break;
+    }
+    default: HREassert(false);
+    }
+
+    enum_edges(NULL, order);
+
+    vset_t visited1 = vset_create(domain, -1, NULL);
+    vset_t temp = vset_create(domain, -1, NULL);
+    vset_t temp2 = vset_create(domain, -1, NULL);
+    vset_t temp3 = vset_create(domain, -1, NULL);
+    vset_copy(visited, initial);
+    int level = 0;
+    do {
+        vset_copy(visited1, visited);
+        vset_count(visited, &nodes, &states);
+        Print1(info, "level [%d] has %.0f states and %lu nodes", level++, states, nodes);
+//        vset_enum(visited, enum_edges, NULL);
+//        if (level == 2) exit(0);
+        for (int g = 0; g < nGrps; g++) {
+            vset_next(temp2, visited, group_next[g]);
+
+            ctx_t ctx;
+            ctx.set = temp2;
+            ctx.group = g;
+            ctx.model = model;
+            vset_enum(visited, test_edges, &ctx);
+
+            vset_union(temp, temp2);
+        }
+        vset_union(visited, temp);
+    } while(!vset_equal(visited, visited1));
+
 
     do_dd_output(files[1]);
 
