@@ -297,7 +297,7 @@ VOID_TASK_1(actual_main, void*, arg)
         N = lts_type_get_state_length(GBgetLTStype(model));
         nGrps = dm_nrows(GBgetDMInfo(model));
         int *order = RTmalloc(sizeof(int[max(N,nGrps)]));
-        for(int i = 0; i < nGrps; i++) order[i] = i;
+        for(int i = 0; i < max(N,nGrps); i++) order[i] = i;
         GBsetVarPerm(model, order);
         GBsetGroupPerm(model, order);
         model = GBregroup(model);
