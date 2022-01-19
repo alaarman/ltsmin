@@ -6,6 +6,7 @@
 #include <float.h>
 #include <limits.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -537,7 +538,12 @@ main (int argc, char *argv[])
     poptFreeContext(optCon);
 
     HREassert(max_val >= 1)
-    lace_stacksize = 1ULL << (max_val + 9);
+    pthread_attr_t attr;
+    size_t stacksize;
+    pthread_attr_init(&attr);
+    pthread_attr_getstacksize(&attr, &stacksize);
+    printf("%d\n", stacksize);
+    lace_stacksize = stacksize << max(0, max_val - 10);
 
     lace_init(lace_n_workers, lace_dqsize);
     lace_startup(lace_stacksize, TASK(actual_main), (void*)&args);
