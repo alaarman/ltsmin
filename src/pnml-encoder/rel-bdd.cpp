@@ -66,54 +66,90 @@ init_rels_bdd (model_t reorder, model_t orig, int xstatebits)
             Bits[1][p].push_back(Bdd(var++));    // odd
         }
     }
+    Bvec Action;
+    for (int i = 0; i < xstatebits; i++) {
+        Action.push_back(Bdd(var++));
+    }
 
     // Loop over transitions
     for (int g = 0; g < nGrps; g++) {
 
+        Rel = sylvan_false;
         int                 begin = rg->transbegin[g];
         int                 end = rg->transbegin[g + 1];
-
-        Rel = sylvan_false;
-
-
         for (int *t = &rg->transmap[begin]; t != &rg->transmap[end]; t++) {
 
             // convert transition to vector addition system
             memset(inout[0], 0, sizeof(uint32_t[nplace]));
             memset(inout[1], 0, sizeof(uint32_t[nplace]));
             int start = pn->transitions[*t].start;
+
+//            Printf1(info,  "%3d:    ", g);
             for (arc_t *arc = pn->arcs + start; arc->transition == *t; arc++) {
                 int place = rg->statemap[arc->place];
+
+
+//                Printf1(info,  "(%c) %2d, ", arc->type == ARC_IN ? 'i' : 'o', place);
                 switch(arc->type) {
                     case ARC_IN :  inout[ARC_IN ][place] += arc->num; break;
                     case ARC_OUT:  inout[ARC_OUT][place] += arc->num; break;
                     case ARC_LAST: break;
                 }
+//                HREassert(!arc->safe);
+                HREassert(ci_find(l_projs[g], place) != -1);
             }
+//            Printf1(info,  "\n");
 
-            Trans = sylvan_true;
+            Bvec Zero(xstatebits, 0);
+            Trans = Action == Zero;
 
-            for (int *p = ci_begin(l_projs[g]); p != ci_end(l_projs[g]); p++) {   // produced from reorder layer!
+            for (int *p = ci_end(l_projs[g]) - 1; p >= ci_begin(l_projs[g]); p--) {   // produced from reorder layer!
+
                 int in  = inout[ARC_IN ][*p];
                 int out = inout[ARC_OUT][*p];
+                if (1) {
+                    Bvec In(xstatebits, in);
+                    Bvec Out(xstatebits, out);
+                    if (in) {
+                        Trans &= (Bits[0][*p] >= In);
+                        Trans &= (Bits[1][*p] == (Bits[0][*p] - In));
+                    } else if (out) {
+                        Trans &= (Bits[1][*p] == (Bits[0][*p] + Out));
+                    } else {
+                        Trans &= (Bits[1][*p] ==  Bits[0][*p]);
+                    }
+//                    Trans &= (Bits[1][*p] == ((Bits[0][*p] + Out) - In));
 
-                Bvec In(xstatebits, in);
-                Trans = Trans & (Bits[0][*p] >= In);
-                Bvec Diff(xstatebits, out - in);
-                Trans = Trans & (Bits[1][*p] == (Bits[0][*p] + Diff));
 
-//                // TODO: Check carry bit?
-//                Bdd Carry;
-//                Bvec::bvec_add(&Carry, Bits[0][*p], Diff);
-//                Trans &= !Carry;
+//                    Bvec One(xstatebits, 1);
+//                    Trans = Trans & (Bits[0][*p] <= One);
+//                    Trans = Trans & (Bits[1][*p] == Bits[0][*p] + One);
+
+//                    Bvec In(xstatebits, in);
+//                    Bvec Out(xstatebits, out);
+//                    Bdd Carry;
+//                    Bvec Res = Bvec::bvec_add(&Carry, Bits[0][*p], Out);
+//                    Res = Bvec::bvec_sub(&Carry, Res, In);
+//                    Trans = Trans & (Bits[1][*p] == Res);
+//                    Trans = Trans & (Bits[0][*p] >= In) & !Carry;
+//                } else if (out) {
+//                    Bvec Out(xstatebits, out);
+//                    Trans = Trans & (Bits[1][*p] == (Bits[0][*p] + Out));
+//                } else {
+//                    Trans = Trans & (Bits[1][*p] == Bits[0][*p]);
+                }
             }
-
             Rel |= Trans;
         }
-
         ((uint64_t *)group_next[g])[3] = Rel.GetBDD();  // please God, forgive me.
     }
 }
 
 
 }
+
+
+
+
+
+

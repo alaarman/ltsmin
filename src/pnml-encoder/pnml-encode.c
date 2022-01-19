@@ -79,6 +79,112 @@ typedef struct group_context {
     int                 group;
 }                  *group_context_t;
 
+static void enum_edges(void *context, int *src)
+{
+    for (int i = 0; i < N; i++) {
+        Printf1(info, "%2d, ", src[i] );
+    }
+    Printf1(info,  "\n");
+}
+
+
+typedef struct ctx_s {
+    model_t model;
+    int group;
+    vset_t set;
+    int *src;
+} ctx_t;
+
+void next_states(void*context,transition_info_t*transition_info,int*dst,int*cpy)
+{
+    ctx_t *ctx = (ctx_t *) context;
+    if (!vset_member(ctx->set, dst)) {
+        enum_edges(NULL, ctx->src);
+        enum_edges(NULL, dst);
+        Printf1(info,  "(%d)\n", ctx->group);
+        vset_enum(ctx->set, enum_edges, NULL);
+        exit(1);
+    }
+}
+
+static void test_edges(void *context, int *src)
+{
+    ctx_t *ctx = (ctx_t *) context;
+    ctx->src = src;
+    GBgetTransitionsLong(ctx->model, ctx->group, src, next_states, ctx);
+}
+
+void
+reach (int *order)
+{
+    enum_edges(NULL, order);
+
+    vset_t visited1 = vset_create(domain, -1, NULL);
+    vset_t temp = vset_create(domain, -1, NULL);
+    vset_t temp2 = vset_create(domain, -1, NULL);
+    vset_t temp3 = vset_create(domain, -1, NULL);
+    vset_copy(visited, initial);
+    int level = 0;
+    do {
+        vset_copy(visited1, visited);
+        long int nodes;
+        double states;
+        vset_count(visited, &nodes, &states);
+        Print1(info, "level [%d] has %.0f states and %lu nodes", level++, states, nodes);
+//        vset_enum(visited, enum_edges, NULL);
+//        if (level == 2) exit(0);
+        for (int g = 0; g < nGrps; g++) {
+            vset_next(temp2, visited, group_next[g]);
+
+            ctx_t ctx;
+            ctx.set = temp2;
+            ctx.group = g;
+            ctx.model = model;
+            vset_enum(visited, test_edges, &ctx);
+
+            vset_union(temp, temp2);
+        }
+        vset_union(visited, temp);
+    } while(!vset_equal(visited, visited1));
+
+}
+
+
+VOID_TASK_3(enum_edges2, uint32_t*, values, size_t, count, struct enum_context*, ctx)
+{
+    for (int i = 0; i < count; i++) {
+        Printf1(info, "%2d, ", values[i] );
+    }
+    Printf1(info,  "\n");
+}
+
+
+typedef struct vector_relation {
+    vdom_t dom;
+
+    expand_cb expand; // callback for on-the-fly learning in saturation
+    void *expand_ctx; // callback parameter
+
+    MDD mdd;          // LDD of the relation
+
+    int r_k, w_k;     // number of read/write in this relation
+    int *r_proj;
+    int *w_proj;
+
+    // The following variables are computed based on the above variables
+
+    int size;         // depth of the LDD
+    MDD meta;         // "meta" for set_next, set_prev
+
+    // The following variables are for the Saturation implementation
+
+    int topvar;       // top variable depth (vs full vector)
+    MDD topmeta;      // "meta" for set_next, set_prev (at <topvar>)
+    MDD topread;      // "meta" for getting short read vectors (at <topvar>)
+    MDD r_meta;       // meta of read vector (relative to full)
+} rel_tt ;
+
+
 static void
 init_rels_ldd (model_t reorder, model_t orig)
 {
@@ -91,22 +197,24 @@ init_rels_ldd (model_t reorder, model_t orig)
     HREassert(ARC_IN  == 0);
     HREassert(ARC_OUT == 1);
     uint32_t inout[2][nplace];
-    uint32_t values[nplace * 2];
+    int      values[nplace * 2];
     int      copy[nplace * 2];
 
-    int NVAL = 1<<7;           //nr of values to consider (max tokens)
+    int NVAL = 1ULL<<6;           //nr of values to consider (max tokens)
     MDD Trans = lddmc_true;
     lddmc_protect(&Trans);
-    MDD Vis = lddmc_false;
-    lddmc_protect(&Vis);
-    MDD Guard = lddmc_false;
-    lddmc_protect(&Guard);
+    MDD Rel = lddmc_false;
+    lddmc_protect(&Rel);
+    MDD Val = lddmc_false;
+    lddmc_protect(&Val);
+    MDD Temp = lddmc_false;
+    lddmc_protect(&Temp);
+    LACE_ME;
 
     // Loop over transitions
     for (int g = 0; g < nGrps; g++) {
 
-        Trans = lddmc_false;
-
+        Rel = lddmc_false;
         int                 begin = rg->transbegin[g];
         int                 end = rg->transbegin[g + 1];
         for (int *t = &rg->transmap[begin]; t != &rg->transmap[end]; t++) {
@@ -115,52 +223,73 @@ init_rels_ldd (model_t reorder, model_t orig)
             memset(inout[0], 0, sizeof(uint32_t[nplace]));
             memset(inout[1], 0, sizeof(uint32_t[nplace]));
             int start = pn->transitions[*t].start;
+
+
+//            Printf1(info,  "%3d:    ", g);
             for (arc_t *arc = pn->arcs + start; arc->transition == *t; arc++) {
                 int place = rg->statemap[arc->place];
+
+
+//                Printf1(info,  "(%c) %2d, ", arc->type == ARC_IN ? 'i' : 'o', place);
                 switch(arc->type) {
                     case ARC_IN :  inout[ARC_IN ][place] += arc->num; break;
                     case ARC_OUT:  inout[ARC_OUT][place] += arc->num; break;
                     case ARC_LAST: break;
                 }
+//                HREassert(!arc->safe);
                 HREassert(ci_find(l_projs[g], place) != -1);
             }
+//            Printf1(info,  "\n");
 
-            Guard = lddmc_false;
-            for (int p = 0; p < N; p++) {
-//                lddmc_
-            }
+            Trans = lddmc_makenode(0, lddmc_true, lddmc_false);
+            int iv = 0;
+            for (int *p = ci_end(l_projs[g]) - 1; p >= ci_begin(l_projs[g]); p--) {   // produced from reorder layer!
+                int in  = inout[ARC_IN ][*p];
+                int out = inout[ARC_OUT][*p];
 
-            for (int v = 0; v < NVAL; v++) {
-                int iv = 0;
-                for (int *p = ci_begin(l_projs[g]); p != ci_end(l_projs[g]); p++) {   // produced from reorder layer!
-                    int in  = inout[ARC_IN ][*p];
-                    int out = inout[ARC_OUT][*p];
-//                    if (in == 0 && out == 0) {
-//                        values[iv  ] = 0;
-//                        copy  [iv++] = 1;
-//                    } else if (in == out) {
-//                        values[iv  ] = v + in;  // min read (guard)
-//                        copy  [iv++] = 0;
-//                        values[iv  ] = 0;
-//                        copy  [iv++] = 1;
-//                    } else {
-                        values[iv  ] = v + in;  // min read (guard)
-                        copy  [iv++] = 0;
-                        values[iv  ] = v + out;
-                        copy  [iv++] = 0;
-//                    }
+                Val = lddmc_false;
+                for (int v = NVAL - 1; v >= in; v--) {
+                    Temp = lddmc_makenode(v + out - in, Trans, lddmc_false);
+                    Val = lddmc_makenode(v, Temp, Val);
                 }
-                Trans = lddmc_union_cube_copy(Trans, values, copy, iv);
+                Trans = Val;
             }
 
-            //Rel = lddmc_union(Rel, Trans);
+            Rel = lddmc_union(Rel, Trans);
         }
 
-        ((uint64_t *)group_next[g])[3] = Trans;  // please God, forgive me.
+//        lddmc_sat_all_nopar(Rel, (lddmc_enum_cb)TASK(enum_edges2), NULL);
+
+        rel_tt *Group = (rel_tt *)group_next[g];
+        Group->mdd = Rel;  // please God, forgive me.
+
+
+//        int n = 0, m = 0;
+//        for (int *p = ci_end(l_projs[g]) - 1; p >= ci_begin(l_projs[g]); p--) {   // produced from reorder layer!
+//            int in  = inout[ARC_IN ][*p];
+//            int out = inout[ARC_OUT][*p];
+//            if (in)  values[n++] = in;
+//            if (out) copy  [m++] = out;
+//        }
+//        vrel_add(group_next[g], values, copy);
+
+
+//
+//        char str[1024];
+//        sprintf(str, "a-%d.dot", g);
+//        FILE *fp = fopen(str, "w");
+//        lddmc_fprintdot(fp, Group->mdd);
+
+//        long int nodes;
+//        double states;
+//        vrel_count(group_next[g], &nodes, &states);
+//        Printf1(info,  "%d  has %.0f states and %lu nodes\n", g, states, nodes);
     }
 
     lddmc_unprotect(&Trans);
-    lddmc_unprotect(&Vis);
+    lddmc_unprotect(&Temp);
+    lddmc_unprotect(&Rel);
+    lddmc_unprotect(&Val);
 }
 
 /**
@@ -215,7 +344,7 @@ init_domain(vset_implementation_t impl)
 
         if (HREme(HREglobal())==0)
         {
-            if (0) {//vdom_separates_rw(domain)) {
+            if (vdom_separates_rw(domain)) {
                 group_next[i] = vrel_create_rw (domain, r_projs[i]->count, r_projs[i]->data, w_projs[i]->count, w_projs[i]->data);
             } else {
                 group_next[i] = vrel_create (domain, r_projs[i]->count, r_projs[i]->data);
@@ -223,14 +352,6 @@ init_domain(vset_implementation_t impl)
 
             group_explored[i] = vset_create (domain, r_projs[i]->count, r_projs[i]->data);
             group_tmp[i]      = vset_create (domain, r_projs[i]->count, r_projs[i]->data);
-
-            if (inhibit_matrix != NULL) {
-                inhibit_class_count = dm_nrows(inhibit_matrix);
-                class_enabled = (vset_t*)RTmalloc(inhibit_class_count * sizeof(vset_t));
-                for(int i=0; i<inhibit_class_count; i++) {
-                    class_enabled[i] = vset_create(domain, -1, NULL);
-                }
-            }
         }
     }
 
@@ -254,41 +375,6 @@ init_domain(vset_implementation_t impl)
     }
 
     l_projs = (ci_list **) dm_rows_to_idx_table (GBgetDMInfo(model));
-}
-
-static void enum_edges(void *context, int *src)
-{
-    for (int i = 0; i < N; i++) {
-        Printf1(info, "%2d, ", src[i] );
-    }
-    Printf1(info,  "\n");
-}
-
-
-typedef struct ctx_s {
-    model_t model;
-    int group;
-    vset_t set;
-    int *src;
-} ctx_t;
-
-void next_states(void*context,transition_info_t*transition_info,int*dst,int*cpy)
-{
-    ctx_t *ctx = (ctx_t *) context;
-    if (!vset_member(ctx->set, dst)) {
-        enum_edges(NULL, ctx->src);
-        enum_edges(NULL, dst);
-        Printf1(info,  "(%d)\n", ctx->group);
-        vset_enum(ctx->set, enum_edges, NULL);
-        exit(1);
-    }
-}
-
-static void test_edges(void *context, int *src)
-{
-    ctx_t *ctx = (ctx_t *) context;
-    ctx->src = src;
-    GBgetTransitionsLong(ctx->model, ctx->group, src, next_states, ctx);
 }
 
 /**
@@ -344,11 +430,11 @@ VOID_TASK_1(actual_main, void*, arg)
 
     // Fake reordering, if none is supplied (so we can always assume there is a reordering wrapper)
     int *order;
+    N = lts_type_get_state_length(GBgetLTStype(model));
+    nGrps = dm_nrows(GBgetDMInfo(model));
+    order = RTmalloc(sizeof(int[max(N,nGrps)]));
+    for(int i = 0; i < max(N,nGrps); i++) order[i] = i;
     if (model == model1) {
-        N = lts_type_get_state_length(GBgetLTStype(model));
-        nGrps = dm_nrows(GBgetDMInfo(model));
-        order = RTmalloc(sizeof(int[max(N,nGrps)]));
-        for(int i = 0; i < max(N,nGrps); i++) order[i] = i;
         GBsetVarPerm(model, order);
         GBsetGroupPerm(model, order);
         model = GBregroup(model);
@@ -410,34 +496,7 @@ VOID_TASK_1(actual_main, void*, arg)
     default: HREassert(false);
     }
 
-    enum_edges(NULL, order);
-
-    vset_t visited1 = vset_create(domain, -1, NULL);
-    vset_t temp = vset_create(domain, -1, NULL);
-    vset_t temp2 = vset_create(domain, -1, NULL);
-    vset_t temp3 = vset_create(domain, -1, NULL);
-    vset_copy(visited, initial);
-    int level = 0;
-    do {
-        vset_copy(visited1, visited);
-        vset_count(visited, &nodes, &states);
-        Print1(info, "level [%d] has %.0f states and %lu nodes", level++, states, nodes);
-//        vset_enum(visited, enum_edges, NULL);
-//        if (level == 2) exit(0);
-        for (int g = 0; g < nGrps; g++) {
-            vset_next(temp2, visited, group_next[g]);
-
-            ctx_t ctx;
-            ctx.set = temp2;
-            ctx.group = g;
-            ctx.model = model;
-            vset_enum(visited, test_edges, &ctx);
-
-            vset_union(temp, temp2);
-        }
-        vset_union(visited, temp);
-    } while(!vset_equal(visited, visited1));
-
+    //reach(order);
 
     do_dd_output(files[1]);
 
