@@ -34,6 +34,10 @@
 #include <rel-bdd.h>
 
 static char            *files[2];
+static int docopy = 0;
+static int merge = 0;
+static int reachability = 0;
+static int max_val = 8;
 
 int vset_count_dbl(vset_t set, long* nodes, long double* elements);
 int vset_count_ldbl(vset_t set, long* nodes, long double* elements);
@@ -200,7 +204,8 @@ init_rels_ldd (model_t reorder, model_t orig)
     int      values[nplace * 2];
     int      copy[nplace * 2];
 
-    int NVAL = 1ULL<<6;           //nr of values to consider (max tokens)
+    HREassert(max_val < 30);
+    int NVAL = 1ULL<<max_val;           //nr of values to consider (max tokens)
     MDD Trans = lddmc_true;
     lddmc_protect(&Trans);
     MDD Rel = lddmc_false;
@@ -241,16 +246,25 @@ init_rels_ldd (model_t reorder, model_t orig)
             }
 //            Printf1(info,  "\n");
 
-            Trans = lddmc_makenode(0, lddmc_true, lddmc_false);
+            Trans = lddmc_makenode(0, lddmc_true, lddmc_false); // action label
+
             int iv = 0;
             for (int *p = ci_end(l_projs[g]) - 1; p >= ci_begin(l_projs[g]); p--) {   // produced from reorder layer!
                 int in  = inout[ARC_IN ][*p];
                 int out = inout[ARC_OUT][*p];
 
-                Val = lddmc_false;
-                for (int v = NVAL - 1; v >= in; v--) {
-                    Temp = lddmc_makenode(v + out - in, Trans, lddmc_false);
-                    Val = lddmc_makenode(v, Temp, Val);
+                if (docopy && in == 0 && out == 0) {
+                    int in  = inout[ARC_IN ][*p];
+                    int out = inout[ARC_OUT][*p];
+                    Val = lddmc_make_copynode(Trans, lddmc_false);
+//                    Temp = lddmc_makenode(in, Trans, lddmc_false);
+//                    Val = lddmc_makenode(in, Temp, Val);
+                } else {
+                    Val = lddmc_false;
+                    for (int v = NVAL - 1; v >= in; v--) {
+                        Temp = lddmc_makenode(v + out - in, Trans, lddmc_false);
+                        Val = lddmc_makenode(v, Temp, Val);
+                    }
                 }
                 Trans = Val;
             }
@@ -280,10 +294,10 @@ init_rels_ldd (model_t reorder, model_t orig)
 //        FILE *fp = fopen(str, "w");
 //        lddmc_fprintdot(fp, Group->mdd);
 
-//        long int nodes;
-//        double states;
-//        vrel_count(group_next[g], &nodes, &states);
-//        Printf1(info,  "%d  has %.0f states and %lu nodes\n", g, states, nodes);
+        long int nodes;
+        double states;
+        vrel_count(group_next[g], &nodes, &states);
+        Printf1(infoLong,  "Group LDD %d  has %.0f states and %lu nodes\n", g, states, nodes);
     }
 
     lddmc_unprotect(&Trans);
@@ -396,6 +410,15 @@ VOID_TASK_1(init_hre, hre_context_t, context)
     }
 }
 
+struct poptOption options2[] = {
+    {"reach", 0, POPT_ARG_VAL, &reachability, 1, "Check correctness with reach (& next-state function).", NULL },
+    {"merge", 0, POPT_ARG_VAL, &merge, 1, "Merge relations.", NULL },
+    {"copy", 0, POPT_ARG_VAL, &docopy, 1, "Use copy nodes.", NULL },
+    {"maxval", 0, POPT_ARG_INT, &max_val, 0, "Number of values (logarithm2) considered in LDDs (default: 8).", NULL },
+    {NULL, 0, POPT_ARG_INCLUDE_TABLE, options, 0, NULL, NULL},
+     POPT_TABLEEND
+};
+
 VOID_TASK_1(actual_main, void*, arg)
 {
     int argc = ((struct args_t*)arg)->argc;
@@ -403,7 +426,7 @@ VOID_TASK_1(actual_main, void*, arg)
 
     /* initialize HRE */
     HREinitBegin(argv[0]);
-    HREaddOptions(options,"Tool for genering transition relations for petrinets.\n\nOptions");
+    HREaddOptions(options2,"Tool for genering transition relations for petrinets.\n\nOptions");
     //lts_lib_setup(); // add options for LTS library
     HREinitStart(&argc,&argv,2,2,files,"<arguments> <file>");
     char *ext = files[1] + strlen(files[1]) - 4;
@@ -496,7 +519,8 @@ VOID_TASK_1(actual_main, void*, arg)
     default: HREassert(false);
     }
 
-    //reach(order);
+    if (reachability)
+        reach(order);
 
     do_dd_output(files[1]);
 
