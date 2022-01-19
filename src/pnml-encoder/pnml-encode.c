@@ -400,11 +400,16 @@ VOID_TASK_1(init_hre, hre_context_t, context)
     }
 }
 
-struct poptOption options2[] = {
+struct poptOption pnml_encode_options[] = {
     {"reach", 0, POPT_ARG_VAL, &reachability, 1, "Check correctness with reach (& next-state function).", NULL },
     {"merge", 0, POPT_ARG_VAL, &merge, 1, "Merge relations.", NULL },
     {"copy", 0, POPT_ARG_VAL, &docopy, 1, "Use copy nodes (deprecated: use -r-2r ).", NULL },
     {"maxval", 0, POPT_ARG_INT, &max_val, 0, "Number of values (logarithm2) considered in LDDs (default: 8).", NULL },
+     POPT_TABLEEND
+};
+
+struct poptOption options2[] = {
+    {NULL, 0, POPT_ARG_INCLUDE_TABLE, pnml_encode_options, 0, NULL, NULL},
     {NULL, 0, POPT_ARG_INCLUDE_TABLE, options, 0, NULL, NULL},
      POPT_TABLEEND
 };
@@ -517,14 +522,22 @@ VOID_TASK_1(actual_main, void*, arg)
     HREexit(EXIT_SUCCESS);
 }
 
+struct poptOption options3[] = {
+    {NULL, 0, POPT_ARG_INCLUDE_TABLE, pnml_encode_options, 0, NULL, NULL},
+    {NULL, 0, POPT_ARG_INCLUDE_TABLE, lace_options, 0, NULL, NULL},
+     POPT_TABLEEND
+};
 
 int
 main (int argc, char *argv[])
 {
     struct args_t args = (struct args_t){argc, argv};
-    poptContext optCon = poptGetContext(NULL, argc, (const char**)argv, lace_options, 0);
+    poptContext optCon = poptGetContext(NULL, argc, (const char**)argv, options3, 0);
     while(poptGetNextOpt(optCon) != -1 ) { /* ignore errors */ }
     poptFreeContext(optCon);
+
+    HREassert(max_val >= 1)
+    lace_stacksize = 1ULL << (max_val + 9);
 
     lace_init(lace_n_workers, lace_dqsize);
     lace_startup(lace_stacksize, TASK(actual_main), (void*)&args);
