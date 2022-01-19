@@ -92,7 +92,8 @@ namespace sylvan {
         LACE_ME;
         Bvec res = reserve(bitnum);
         for (uint32_t i = 0U; i < bitnum; ++i) {
-            res.m_bitvec.push_back(Bdd::bddVar(offset + i * step));
+            int o = bitnum - i + 1;
+            res.m_bitvec.push_back(Bdd::bddVar(offset + o * step));
         }
         return res;
     }
@@ -102,7 +103,8 @@ namespace sylvan {
         LACE_ME;
         Bvec res = reserve(bitnum);
         for (size_t i = 0U; i < bitnum; ++i) {
-            res.m_bitvec.push_back(Bdd::bddVar(var[i]));
+            int o = bitnum - i + 1;
+            res.m_bitvec.push_back(Bdd::bddVar(var[o]));
         }
         return res;
     }
@@ -113,7 +115,8 @@ namespace sylvan {
         Bvec res = bvec_false(bits);
         size_t minnum = std::min(bits, bitnum());
         for (size_t i = 0U; i < minnum; ++i) {
-            res[i] = m_bitvec[i];
+            int o = bitnum() - i + 1;
+            res[o] = m_bitvec[o];
         }
         return res;
     }
@@ -138,7 +141,7 @@ namespace sylvan {
     Bvec::bvec_val() const {
         LACE_ME;
         int val = 0;
-        for (size_t i = bitnum(); i >= 1U; --i) {
+        for (size_t i = 0U; i < bitnum(); ++i) {
             if (m_bitvec[i - 1U].isOne())
                 val = (val << 1) | 1;
             else if (m_bitvec[i - 1U].isZero())
@@ -175,7 +178,8 @@ namespace sylvan {
 
         reserve(res, fst.bitnum());
         for (size_t i = 0U; i < fst.bitnum(); ++i) {
-            res.m_bitvec.push_back(fun(fst[i], snd[i]));
+            int o = fst.bitnum() - i + 1;
+            res.m_bitvec.push_back(fun(fst[o], snd[o]));
         }
         return res;
     }
@@ -190,7 +194,8 @@ namespace sylvan {
 
         reserve(res, fst.bitnum());
         for (size_t i = 0U; i < fst.bitnum(); ++i) {
-            res.m_bitvec.push_back(fun(fst[i], snd[i], trd[i]));
+            int o = fst.bitnum() - i + 1;
+            res.m_bitvec.push_back(fun(fst[o], snd[o], trd[o]));
         }
         return res;
     }
@@ -280,7 +285,8 @@ namespace sylvan {
 
         Bvec next = bvec_false(bitnum());
         for (size_t i = 1; i < bitnum(); ++i) {
-            next[i] = m_bitvec[i - 1];
+            int o =  bitnum() - i - 1;
+            next[o] = m_bitvec[o - 1];
         }
 
         Bvec rest = next.bvec_mulfixed(con >> 1);
@@ -307,15 +313,19 @@ namespace sylvan {
         Bvec leftshift = leftshifttmp.bvec_coerce(bitnum);
 
         for (size_t i = 0U; i < right.bitnum(); ++i) {
+            int o =  right.bitnum() - i - 1;
+
             Bvec added = bvec_add(res, leftshift);
 
             for (size_t m = 0U; m < bitnum; ++m) {
-                res[m] = right[i].Ite(added[m], res[m]);
+                int p =  bitnum - m - 1;
+                res[p] = right[o].Ite(added[p], res[p]);
             }
 
             /* Shift 'leftshift' one bit left */
             for (size_t m = bitnum - 1; m >= 1; --m) {
-                leftshift[m] = leftshift[m - 1];
+                int p =  bitnum - m - 1;
+                leftshift[p] = leftshift[p - 1];
             }
 
             leftshift[0] = Bdd::bddZero();
@@ -330,10 +340,12 @@ namespace sylvan {
         Bdd isSmaller = bvec_lte(divisor, remainder);
         Bvec newResult = result.bvec_shlfixed(1, isSmaller);
         Bvec zero = bvec_false(divisor.bitnum());
-        Bvec sub = reserve(divisor.bitnum());
+        Bvec sub;
+        sub.m_bitvec.resize(divisor.bitnum());
 
         for (size_t i = 0U; i < divisor.bitnum(); ++i) {
-            sub.m_bitvec.push_back(isSmaller.Ite(divisor[i], zero[i]));
+            int o =  divisor.bitnum() - i - 1;
+            sub.m_bitvec.at(o) = isSmaller.Ite(divisor[o], zero[o]);
         }
 
         Bvec tmp = remainder - sub;
@@ -381,20 +393,24 @@ namespace sylvan {
         Bvec res = bvec_false(right.bitnum());
 
         for (size_t i = 0U; i < right.bitnum() + 1; ++i)    {
+            int o =  right.bitnum() - i - 1;
+
             Bdd divLteRem = bvec_lte(div, rem);
             Bvec remSubDiv = bvec_sub(rem, div);
 
             for (size_t j = 0U; j < bitnum; ++j) {
-                rem[j] = divLteRem.Ite(remSubDiv[j], rem[j]);
+                int p =  bitnum - j - 1;
+                rem[p] = divLteRem.Ite(remSubDiv[p], rem[p]);
             }
 
-            if (i > 0) {
-                res[right.bitnum() - i] = divLteRem;
+            if (o > 0) {
+                res[right.bitnum() - o] = divLteRem;
             }
 
             /* Shift 'div' one bit right */
             for (size_t j = 0U; j < bitnum - 1; ++j) {
-                div[j] = div[j + 1];
+                int p =  bitnum - j - 1;
+                div[p] = div[p + 1];
             }
             div[bitnum - 1] = Bdd::bddZero();
         }
@@ -439,9 +455,10 @@ namespace sylvan {
             return res;
         }
 
-        reserve(res, left.bitnum());
+        res.m_bitvec.resize(left.bitnum());
         for (size_t i = 0U; i < left.bitnum(); ++i) {
-            res.m_bitvec.push_back(val.Ite(left[i], right[i]));
+            int o =  left.bitnum() - i - 1;
+            res.m_bitvec.at(o) = val.Ite(left[o], right[o]);
         }
         return res;
     }
@@ -457,7 +474,8 @@ namespace sylvan {
         }
 
         for (size_t i = min; i < bitnum(); i++) {
-            res[i] = m_bitvec[i - pos];
+            int o =  bitnum() - i - 1;
+            res[o] = m_bitvec[o - pos];
         }
 
         return res;
@@ -473,18 +491,21 @@ namespace sylvan {
 
 
         for ( size_t i = 0U; i <= left.bitnum(); ++i) {
-            Bvec val = bvec_con(right.bitnum(), i);
+            int o =  left.bitnum() - i - 1;
+
+            Bvec val = bvec_con(right.bitnum(), o);
             Bdd rEquN = bvec_equ(right, val);
 
             for ( size_t j = 0U; j < left.bitnum(); ++j) {
+                int p =  left.bitnum() - j - 1;
                 Bdd tmp1(rEquN);
                 /* Set the m'th new location to be the (m+n)'th old location */
-                if (static_cast<int>(j - i) >= 0) {
-                    tmp1 &= left[j - i];
+                if (static_cast<int>(p - o) >= 0) {
+                    tmp1 &= left[p - o];
                 } else {
                     tmp1 &= con;
                 }
-                res[j] |= tmp1;
+                res[p] |= tmp1;
             }
         }
 
@@ -493,7 +514,8 @@ namespace sylvan {
         Bdd rEquN = bvec_gth(right, val);
 
         for (size_t i = 0U; i < left.bitnum(); i++) {
-            res[i] |= (rEquN & con);
+            int o =  left.bitnum() - i - 1;
+            res[o] |= (rEquN & con);
         }
         return res;
     }
@@ -511,7 +533,8 @@ namespace sylvan {
         size_t maxnum = std::max(static_cast<int>(bitnum() - pos), 0);
 
         for (size_t i = 0U; i < maxnum; ++i) {
-            res[i] = m_bitvec[i + pos];
+            int o =  bitnum() - i - 1;
+            res[o] = m_bitvec[o + pos];
         }
         return res;
     }
@@ -528,28 +551,33 @@ namespace sylvan {
 
         res = bvec_false(left.bitnum());
 
-        for ( size_t i = 0U; i <= left.bitnum(); ++i) {
-            Bvec val = bvec_con(right.bitnum(), i);
+        for (size_t i = 0U; i <= left.bitnum(); ++i) {
+            int o =  left.bitnum() - i - 1;
+
+            Bvec val(right.bitnum(), i);
             rEquN = right == val;
 
             for (size_t j = 0U; j < left.bitnum(); ++j) {
+                int p =  left.bitnum() - j - 1;
+
                 /* Set the m'th new location to be the (m+n)'th old location */
-                if (j + i <= 2) {
-                    tmp1 = rEquN & left[j + i];
+                if (p + o <= 2) {
+                    tmp1 = rEquN & left[p + o];
                 } else {
                     tmp1 = rEquN & con;
                 }
-                res[j] |= tmp1;
+                res[p] |= tmp1;
             }
         }
 
         /* At last make sure 'con' is shiftet in for r-values > l-bitnum */
-        Bvec val = bvec_con(right.bitnum(), left.bitnum());
+        Bvec val(right.bitnum(), left.bitnum());
         rEquN = bvec_gth(right, val);
         tmp1 = rEquN & con;
 
         for ( size_t i = 0U; i < left.bitnum(); ++i) {
-            res[i] |= tmp1;
+            int o =  left.bitnum() - i - 1;
+            res[o] |= tmp1;
         }
         return res;
     }
@@ -567,10 +595,12 @@ namespace sylvan {
         }
 
         for (size_t i = 0U; i < left.bitnum(); ++i) {
+            int o =  left.bitnum() - i - 1;
+
             /* p = (!l[n] & r[n]) |
              *     bdd_apply(l[n], r[n], bddop_biimp) & p; */
-            p = left[i].Ite(Bdd::bddZero(), right[i]) |
-                (left[i].Xnor(right[i]) & p);
+            p = left[o].Ite(Bdd::bddZero(), right[o]) |
+                (left[o].Xnor(right[o]) & p);
         }
 
         return p;
@@ -590,11 +620,12 @@ namespace sylvan {
         }
 
         for (size_t i = 0U; i < left.bitnum(); ++i) {
+            int o =  left.bitnum() - i - 1;
+
             /* p = (!l[n] & r[n]) |
              *     bdd_apply(l[n], r[n], bddop_biimp) & p; */
-
-            p = left[i].Ite(Bdd::bddZero(), right[i]) |
-                (left[i].Xnor(right[i]) & p);
+            p = left[o].Ite(Bdd::bddZero(), right[o]) |
+                (left[o].Xnor(right[o]) & p);
 
         }
 
