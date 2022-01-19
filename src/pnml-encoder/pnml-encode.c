@@ -198,11 +198,18 @@ init_rels_ldd (model_t reorder, model_t orig)
     //HREassert(ntrans == nGrps);
     group_context_t rg = GBgetContext(reorder);
 
+    rel_tt **Groups = (rel_tt **)group_next;
+
+    int placemap[N];
+    for (int i = 0; i < N; i++) {
+        placemap[ rg->statemap[i] ] = i;
+    }
+
     HREassert(ARC_IN  == 0);
     HREassert(ARC_OUT == 1);
     uint32_t inout[2][nplace];
-    int      values[nplace * 2];
-    int      copy[nplace * 2];
+    long int nodes;
+    double states;
 
     HREassert(max_val < 30);
     int NVAL = 1ULL<<max_val;           //nr of values to consider (max tokens)
@@ -214,6 +221,8 @@ init_rels_ldd (model_t reorder, model_t orig)
     lddmc_protect(&Val);
     MDD Temp = lddmc_false;
     lddmc_protect(&Temp);
+    MDD Union = lddmc_false;
+    lddmc_protect(&Union);
     LACE_ME;
 
     // Loop over transitions
@@ -229,11 +238,9 @@ init_rels_ldd (model_t reorder, model_t orig)
             memset(inout[1], 0, sizeof(uint32_t[nplace]));
             int start = pn->transitions[*t].start;
 
-
 //            Printf1(info,  "%3d:    ", g);
             for (arc_t *arc = pn->arcs + start; arc->transition == *t; arc++) {
-                int place = rg->statemap[arc->place];
-
+                int place = placemap[arc->place];
 
 //                Printf1(info,  "(%c) %2d, ", arc->type == ARC_IN ? 'i' : 'o', place);
                 switch(arc->type) {
@@ -253,12 +260,13 @@ init_rels_ldd (model_t reorder, model_t orig)
                 int in  = inout[ARC_IN ][*p];
                 int out = inout[ARC_OUT][*p];
 
-                if (docopy && in == 0 && out == 0) {
+                if (!dm_is_set(write_matrix, g, *p)) {  // not-write can only be introduced by -r-2r
+                    HREassert(in == 0 && out == 0);
                     int in  = inout[ARC_IN ][*p];
                     int out = inout[ARC_OUT][*p];
                     Val = lddmc_make_copynode(Trans, lddmc_false);
-//                    Temp = lddmc_makenode(in, Trans, lddmc_false);
-//                    Val = lddmc_makenode(in, Temp, Val);
+                } else if (!dm_is_set(read_matrix, g, *p)) { // safe places
+                    Val = lddmc_makenode(out, Trans, lddmc_false);
                 } else {
                     Val = lddmc_false;
                     for (int v = NVAL - 1; v >= in; v--) {
@@ -271,35 +279,17 @@ init_rels_ldd (model_t reorder, model_t orig)
 
             Rel = lddmc_union(Rel, Trans);
         }
-
 //        lddmc_sat_all_nopar(Rel, (lddmc_enum_cb)TASK(enum_edges2), NULL);
+        Groups[g]->mdd = Rel;
 
-        rel_tt *Group = (rel_tt *)group_next[g];
-        Group->mdd = Rel;  // please God, forgive me.
-
-
-//        int n = 0, m = 0;
-//        for (int *p = ci_end(l_projs[g]) - 1; p >= ci_begin(l_projs[g]); p--) {   // produced from reorder layer!
-//            int in  = inout[ARC_IN ][*p];
-//            int out = inout[ARC_OUT][*p];
-//            if (in)  values[n++] = in;
-//            if (out) copy  [m++] = out;
-//        }
-//        vrel_add(group_next[g], values, copy);
-
-
-//
 //        char str[1024];
 //        sprintf(str, "a-%d.dot", g);
 //        FILE *fp = fopen(str, "w");
 //        lddmc_fprintdot(fp, Group->mdd);
 
-        long int nodes;
-        double states;
         vrel_count(group_next[g], &nodes, &states);
         Printf1(infoLong,  "Group LDD %d  has %.0f states and %lu nodes\n", g, states, nodes);
     }
-
     lddmc_unprotect(&Trans);
     lddmc_unprotect(&Temp);
     lddmc_unprotect(&Rel);
@@ -413,7 +403,7 @@ VOID_TASK_1(init_hre, hre_context_t, context)
 struct poptOption options2[] = {
     {"reach", 0, POPT_ARG_VAL, &reachability, 1, "Check correctness with reach (& next-state function).", NULL },
     {"merge", 0, POPT_ARG_VAL, &merge, 1, "Merge relations.", NULL },
-    {"copy", 0, POPT_ARG_VAL, &docopy, 1, "Use copy nodes.", NULL },
+    {"copy", 0, POPT_ARG_VAL, &docopy, 1, "Use copy nodes (deprecated: use -r-2r ).", NULL },
     {"maxval", 0, POPT_ARG_INT, &max_val, 0, "Number of values (logarithm2) considered in LDDs (default: 8).", NULL },
     {NULL, 0, POPT_ARG_INCLUDE_TABLE, options, 0, NULL, NULL},
      POPT_TABLEEND
