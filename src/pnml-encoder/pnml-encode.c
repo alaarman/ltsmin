@@ -39,6 +39,7 @@ static int docopy = 0;
 static int merge = 0;
 static int reachability = 0;
 static int max_val = 8;
+static int hmorph = 0;
 
 int vset_count_dbl(vset_t set, long* nodes, long double* elements);
 int vset_count_ldbl(vset_t set, long* nodes, long double* elements);
@@ -90,6 +91,15 @@ static void enum_edges(void *context, int *src)
         Printf1(info, "%2d, ", src[i] );
     }
     Printf1(info,  "\n");
+}
+
+static MDD lddmc_make_homomorphism_node(uint32_t value, bool neg, MDD ifeq, MDD ifneq)
+{
+    HREassert(value < (uint32_t)(1<<30)); 
+    // value should always be a positive int
+    value = value | 0x80000000; // first bit is hmorph flag
+    if (neg) value = value | 0x40000000; // second bit is sign
+    return lddmc_makenode(value, ifeq, ifneq);
 }
 
 
@@ -212,7 +222,7 @@ init_rels_ldd (model_t reorder, model_t orig)
     long int nodes;
     double states;
 
-    HREassert(max_val < 30);
+    //HREassert(max_val < 30);
     int NVAL = 1ULL<<max_val;           //nr of values to consider (max tokens)
     MDD Trans = lddmc_true;
     lddmc_protect(&Trans);
@@ -256,23 +266,27 @@ init_rels_ldd (model_t reorder, model_t orig)
 
             Trans = lddmc_makenode(0, lddmc_true, lddmc_false); // action label
 
-            int iv = 0;
             for (int *p = ci_end(l_projs[g]) - 1; p >= ci_begin(l_projs[g]); p--) {   // produced from reorder layer!
                 int in  = inout[ARC_IN ][*p];
                 int out = inout[ARC_OUT][*p];
 
                 if (!dm_is_set(write_matrix, g, *p)) {  // not-write can only be introduced by -r-2r
                     HREassert(in == 0 && out == 0);
-                    int in  = inout[ARC_IN ][*p];
-                    int out = inout[ARC_OUT][*p];
                     Val = lddmc_make_copynode(Trans, lddmc_false);
                 } else if (!dm_is_set(read_matrix, g, *p)) { // safe places
                     Val = lddmc_makenode(out, Trans, lddmc_false);
                 } else {
                     Val = lddmc_false;
-                    for (int v = NVAL - 1; v >= in; v--) {
-                        Temp = lddmc_makenode(v + out - in, Trans, lddmc_false);
-                        Val = lddmc_makenode(v, Temp, Val);
+                    // forall v, read (v), write (v + out - in)
+                    if (hmorph) {
+                        Temp = lddmc_make_homomorphism_node(abs(out-in), (out<in), Trans, lddmc_false);
+                        Val = lddmc_make_copynode(Temp, Val);
+                    }
+                    else {
+                        for (int v = NVAL - 1; v >= in; v--) {
+                            Temp = lddmc_makenode(v + out - in, Trans, lddmc_false);
+                            Val = lddmc_makenode(v, Temp, Val);
+                        }
                     }
                 }
                 Trans = Val;
@@ -405,6 +419,7 @@ struct poptOption pnml_encode_options[] = {
     {"reach", 0, POPT_ARG_VAL, &reachability, 1, "Check correctness with reach (& next-state function).", NULL },
     {"merge", 0, POPT_ARG_VAL, &merge, 1, "Merge relations.", NULL },
     {"copy", 0, POPT_ARG_VAL, &docopy, 1, "Use copy nodes (deprecated: use -r-2r ).", NULL },
+    {"hmorph", 0, POPT_ARG_VAL, &hmorph, 1, "Use homomorphism nodes.", NULL },
     {"maxval", 0, POPT_ARG_INT, &max_val, 0, "Number of values (logarithm2) considered in LDDs (default: 8).", NULL },
      POPT_TABLEEND
 };
@@ -537,13 +552,13 @@ main (int argc, char *argv[])
     while(poptGetNextOpt(optCon) != -1 ) { /* ignore errors */ }
     poptFreeContext(optCon);
 
-    HREassert(max_val >= 1)
+    //HREassert(max_val >= 1)
     pthread_attr_t attr;
     size_t stacksize;
     pthread_attr_init(&attr);
     pthread_attr_getstacksize(&attr, &stacksize);
-    printf("%d\n", stacksize);
-    lace_stacksize = stacksize << max(0, max_val - 10);
+    printf("%ld\n", stacksize);
+    //lace_stacksize = stacksize << max(0, max_val - 10);
 
     lace_init(lace_n_workers, lace_dqsize);
     lace_startup(lace_stacksize, TASK(actual_main), (void*)&args);
