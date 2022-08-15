@@ -238,7 +238,6 @@ init_rels_ldd (model_t reorder, model_t orig)
 
     // Loop over transitions
     for (int g = 0; g < nGrps; g++) {
-
         Rel = lddmc_false;
         int                 begin = rg->transbegin[g];
         int                 end = rg->transbegin[g + 1];
@@ -277,10 +276,10 @@ init_rels_ldd (model_t reorder, model_t orig)
                     Val = lddmc_makenode(out, Trans, lddmc_false);
                 } else {
                     Val = lddmc_false;
-                    // forall v, read (v), write (v + out - in)
+                    // forall v >= in, read (v), write (v + out - in)
                     if (hmorph) {
-                        Temp = lddmc_make_homomorphism_node(abs(out-in), (out<in), Trans, lddmc_false);
-                        Val = lddmc_make_copynode(Temp, Val);
+                        Temp = lddmc_make_homomorphism_node(abs(out-in), (out<in), Trans, lddmc_false); // write v + out - in
+                        Val = lddmc_make_homomorphism_node(in, 0, Temp, Val); // only when v >= in
                     }
                     else {
                         for (int v = NVAL - 1; v >= in; v--) {
