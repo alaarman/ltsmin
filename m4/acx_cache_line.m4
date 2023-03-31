@@ -16,6 +16,8 @@ AC_DEFUN([ACX_CLINE_DEF],[
 // Date: October 29, 2010
 // Returns the cache line size (in bytes) of the processor, or 0 on failure
 
+#include <math.h>
+#include <stdio.h>
 #include <stddef.h>
 size_t cache_line_size();
 

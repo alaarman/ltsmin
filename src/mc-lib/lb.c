@@ -250,7 +250,7 @@ lb_barrier (lb_t *lb)
 size_t
 lb_reduce (lb_t *lb, size_t val)
 {
-#ifdef __x86_64__
+#if defined(__x86_64__) || defined(__aarch64__)
 #define SHIFT 58
 #else
 #define SHIFT 26

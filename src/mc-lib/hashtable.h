@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#ifndef __x86_64__
+#if !defined(__x86_64__) && !defined(__aarch64__)
 #define NBD32
 #endif
 

@@ -28,7 +28,7 @@ typedef enum lm_internal_e {
     LM_STATUS_TOMBSTONE_END = 6  //
 } lm_internal_t;
 
-#ifdef __x86_64__
+#if defined(__x86_64__) || defined(__aarch64__)
 #define LATTICE_BITS 57
 #else
 #define LATTICE_BITS 25

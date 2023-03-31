@@ -29,13 +29,26 @@
 #define sub_fetch(a, b)     __sync_sub_and_fetch(a,b)
 #define prefetch(a)         __builtin_prefetch(a)
 
+
+#if defined(__x86_64__)
 #define mfence() { asm volatile("mfence" ::: "memory"); }
+#elif defined(__aarch64__)
+#define mfence() { asm volatile("dmb ish" ::: "memory"); }
+#else
+#error "unsupported architecture"
+#endif
 
 /* Compile read-write barrier */
 #define compile_barrier() asm volatile("": : :"memory")
 
 /* Pause instruction to prevent excess processor bus usage */
+#if defined(__x86_64__)
 #define cpu_relax() asm volatile("pause\n": : :"memory")
+#elif defined(__aarch64__)
+#define cpu_relax() asm volatile("ISB\n": : :"memory")
+#else
+#error "unsupported architecture"
+#endif
 
 
 

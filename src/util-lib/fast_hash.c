@@ -130,7 +130,7 @@ uint32_t Mix (uint32_t state)
 
 // 64-bit hash for 64-bit platforms
 
-#ifdef __x86_64__
+#if defined(__x86_64__) || defined(__aarch64__)
 
 uint64_t MurmurHash64 ( const void * key, int len, unsigned int seed )
 {
